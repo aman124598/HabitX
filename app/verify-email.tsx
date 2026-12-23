@@ -29,7 +29,7 @@ export default function VerifyEmailScreen() {
   return (
     <View style={styles.container}>
       <LinearGradient
-        colors={['#1a1a2e', '#16213e', '#0f3460']}
+        colors={['#F4F7F5', '#EEF4F2', '#EAF4F0']}
         style={StyleSheet.absoluteFill}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
@@ -38,7 +38,7 @@ export default function VerifyEmailScreen() {
       <View style={styles.content}>
         {status === 'verifying' && (
           <View style={styles.card}>
-            <ActivityIndicator size="large" color="#8B5CF6" />
+            <ActivityIndicator size="large" color="#08796B" />
             <Text style={styles.title}>Verifying your email…</Text>
             <Text style={styles.subtitle}>Please wait a moment</Text>
           </View>
@@ -47,7 +47,7 @@ export default function VerifyEmailScreen() {
         {status === 'success' && (
           <View style={styles.card}>
             <View style={styles.iconContainer}>
-              <Ionicons name="checkmark-circle" size={80} color="#10B981" />
+              <Ionicons name="checkmark-circle" size={80} color="#16A34A" />
             </View>
             <Text style={styles.successTitle}>Email Verified! ✅</Text>
             <Text style={styles.subtitle}>{message}</Text>
@@ -58,7 +58,7 @@ export default function VerifyEmailScreen() {
               activeOpacity={0.8}
             >
               <LinearGradient
-                colors={['#4F46E5', '#7C3AED']}
+                colors={['#08796B', '#07584F']}
                 style={styles.buttonGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
@@ -72,8 +72,8 @@ export default function VerifyEmailScreen() {
 
         {status === 'error' && (
           <View style={styles.card}>
-            <View style={[styles.iconContainer, { backgroundColor: '#7F1D1D' }]}>
-              <Ionicons name="close-circle" size={80} color="#EF4444" />
+            <View style={[styles.iconContainer, { backgroundColor: '#FEE2E2' }]}>
+              <Ionicons name="close-circle" size={80} color="#DC2626" />
             </View>
             <Text style={styles.errorTitle}>Verification Failed</Text>
             <Text style={styles.subtitle}>{message}</Text>
@@ -84,7 +84,7 @@ export default function VerifyEmailScreen() {
               activeOpacity={0.8}
             >
               <LinearGradient
-                colors={['#4F46E5', '#7C3AED']}
+                colors={['#08796B', '#07584F']}
                 style={styles.buttonGradient}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
@@ -110,18 +110,18 @@ const styles = StyleSheet.create({
     padding: 24,
   },
   card: {
-    backgroundColor: '#1F2937',
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 32,
-    width: '100%',
-    maxWidth: 400,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#374151',
+    borderColor: '#E1E9E5',
+    width: '100%',
+    maxWidth: 480,
   },
   iconContainer: {
     marginBottom: 24,
-    backgroundColor: '#064E3B',
+    backgroundColor: '#EAF4F0',
     width: 120,
     height: 120,
     borderRadius: 60,
@@ -131,14 +131,14 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: 'bold',
-    color: '#F9FAFB',
+    color: '#102820',
     marginTop: 16,
     textAlign: 'center',
   },
   successTitle: {
     fontSize: 28,
     fontWeight: 'bold',
-    color: '#10B981',
+    color: '#08796B',
     marginBottom: 16,
     textAlign: 'center',
   },
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 16,
-    color: '#D1D5DB',
+    color: '#64736D',
     textAlign: 'center',
     lineHeight: 24,
     marginBottom: 24,

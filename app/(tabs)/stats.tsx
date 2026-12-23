@@ -211,7 +211,7 @@ function TimeInsightsCard({ habits }: { habits: Habit[] }) {
 
 
 const styles = StyleSheet.create({
-  page: { padding: 18, paddingBottom: 96, gap: 16, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  page: { padding: 20, paddingBottom: 96, gap: 18, width: '100%', maxWidth: 960, alignSelf: 'center' },
   title: { fontSize: 34, fontWeight: '800', letterSpacing: -1 },
   heading: { fontSize: 18, fontWeight: '700', flexShrink: 1 },
   white: { color: 'white', fontSize: 20, fontWeight: '700' },

@@ -124,7 +124,7 @@ export default function HomeTab() {
 }
 
 const s = StyleSheet.create({
-  page: { padding: 18, paddingBottom: 108, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  page: { padding: 20, paddingBottom: 108, gap: 16, width: '100%', maxWidth: 960, alignSelf: 'center' },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   title: { fontSize: 34, letterSpacing: -1, fontWeight: '800' },
   heading: { flex: 1, fontSize: 21, fontWeight: '700' },

@@ -1,7 +1,7 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as React from "react";
 import { useState, useEffect } from "react";
-import { View, ScrollView, StyleSheet, Pressable, Alert, Switch, TextInput, Modal, Image } from "react-native";
+import { View, ScrollView, StyleSheet, Pressable, Alert, Switch, TextInput, Modal, Image, Platform } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
@@ -22,6 +22,7 @@ import { useRouter } from 'expo-router';
 import NotificationSettingsScreen from "../../components/settings/NotificationSettingsScreen";
 import EditProfileModal from "../../components/settings/EditProfileModal";
 import { UserAvatar } from "../../components/UserAvatar";
+import { getErrorMessage } from "../../lib/errorMessage";
 
 // Clean settings item component
 function SettingsItem({
@@ -121,7 +122,14 @@ export default function SettingsTab() {
 
   // Load locally-stored avatar
   useEffect(() => {
-    AsyncStorage.getItem('@habit_user_avatar:' + user?.id).then(v => setLocalAvatar(v));
+    let active = true;
+    AsyncStorage.getItem('@habit_user_avatar:' + user?.id)
+      .then(value => { if (active) setLocalAvatar(value); })
+      .catch(error => {
+        console.error('Could not load saved profile picture:', error);
+        if (active) Alert.alert('Could not load profile picture', getErrorMessage(error, 'Please try again.'));
+      });
+    return () => { active = false; };
   }, [showEditProfile, user?.id]); // Refresh when edit modal closes
 
   const closeModal = () => setShowModal(null);
@@ -137,26 +145,28 @@ export default function SettingsTab() {
       };
 
       const exportsDir = `${FS.documentDirectory}HabitTracker/exports/`;
-      try {
-        const dirInfo = await FS.getInfoAsync(exportsDir);
-        if (!dirInfo.exists) {
-          await FS.makeDirectoryAsync(exportsDir, { intermediates: true });
-        }
-      } catch (e) { }
+      const dirInfo = await FS.getInfoAsync(exportsDir);
+      if (!dirInfo.exists) await FS.makeDirectoryAsync(exportsDir, { intermediates: true });
 
       const fileName = `habit_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
       const fileUri = `${exportsDir}${fileName}`;
       await FS.writeAsStringAsync(fileUri, JSON.stringify(backup, null, 2), { encoding: FS.EncodingType.UTF8 });
 
       try {
-        if (await Sharing.isAvailableAsync()) {
-          await Sharing.shareAsync(fileUri, { dialogTitle: 'Share Habit Backup' });
+        if (!(await Sharing.isAvailableAsync())) {
+          Alert.alert('Backup saved', 'The backup was created on this device, but sharing is not available.');
+          return;
         }
-      } catch (shareErr) { }
+        await Sharing.shareAsync(fileUri, { dialogTitle: 'Share Habit Backup' });
+      } catch (error) {
+        Alert.alert('Backup saved, but could not share it', getErrorMessage(error, 'The backup file was created on this device.'));
+        return;
+      }
 
       Alert.alert('Backup Created', `${habits.length} habits backed up successfully.`);
     } catch (error) {
-      Alert.alert('Backup Failed', 'Could not create backup.');
+      console.error('Could not create habit backup:', error);
+      Alert.alert('Backup failed', getErrorMessage(error, 'Could not create the backup. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -168,7 +178,8 @@ export default function SettingsTab() {
       if (!result.canceled && result.assets[0]) {
         const content = await FileSystem.readAsStringAsync(result.assets[0].uri);
         const backup = JSON.parse(content);
-        if (!Array.isArray(backup?.habits) || !backup.habits.length) throw new Error('Empty backup');
+        if (!Array.isArray(backup?.habits)) throw new Error('This file is not a valid Habit X backup.');
+        if (!backup.habits.length) throw new Error('This backup contains no habits.');
         {
           Alert.alert(
             'Restore Backup',
@@ -192,7 +203,7 @@ export default function SettingsTab() {
         }
       }
     } catch (error) {
-      Alert.alert('Restore Failed', 'Invalid backup file.');
+      Alert.alert('Could not read backup', getErrorMessage(error, 'Select a valid Habit X backup file.'));
     }
   };
 
@@ -211,21 +222,27 @@ export default function SettingsTab() {
       const csvContent = [csvHeaders.join(','), ...csvRows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))].join('\n');
 
       const exportsDir = `${FS.documentDirectory}HabitTracker/exports/`;
-      try {
-        const dirInfo = await FS.getInfoAsync(exportsDir);
-        if (!dirInfo.exists) await FS.makeDirectoryAsync(exportsDir, { intermediates: true });
-      } catch (e) { }
+      const dirInfo = await FS.getInfoAsync(exportsDir);
+      if (!dirInfo.exists) await FS.makeDirectoryAsync(exportsDir, { intermediates: true });
 
       const fileName = `habits_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
       const fileUri = `${exportsDir}${fileName}`;
       await FS.writeAsStringAsync(fileUri, csvContent, { encoding: FS.EncodingType.UTF8 });
 
-      if (await Sharing.isAvailableAsync()) {
+      try {
+        if (!(await Sharing.isAvailableAsync())) {
+          Alert.alert('Export saved', 'The CSV was created on this device, but sharing is not available.');
+          return;
+        }
         await Sharing.shareAsync(fileUri);
+      } catch (error) {
+        Alert.alert('Export saved, but could not share it', getErrorMessage(error, 'The CSV file was created on this device.'));
+        return;
       }
       Alert.alert('Export Complete', `${habits.length} habits exported.`);
     } catch (error) {
-      Alert.alert('Export Failed', 'Could not export habits.');
+      console.error('Could not export habits:', error);
+      Alert.alert('Export failed', getErrorMessage(error, 'Could not export habits. Please try again.'));
     } finally {
       setIsLoading(false);
     }
@@ -368,7 +385,8 @@ export default function SettingsTab() {
                     try {
                       await signOut();
                     } catch (error) {
-                      Alert.alert('Sign Out Failed', 'Please try again.');
+                      console.error('Could not sign out:', error);
+                      Alert.alert('Sign out failed', getErrorMessage(error, 'Please try again.'));
                     }
                   }
                 }
@@ -390,7 +408,9 @@ export default function SettingsTab() {
                   onPress: () => {
                     Alert.alert('Confirm', 'Are you absolutely sure?', [
                       { text: 'Cancel' },
-                      { text: 'Yes, Delete', style: 'destructive', onPress: () => clearAllHabits().catch(e => Alert.alert('Could not clear habits', e.message)) }
+                      { text: 'Yes, Delete', style: 'destructive', onPress: () => clearAllHabits().catch(error => {
+                        Alert.alert('Could not clear habits', getErrorMessage(error, 'Please try again.'));
+                      }) }
                     ]);
                   }
                 }
@@ -515,10 +535,13 @@ const styles = StyleSheet.create({
     paddingTop: 18,
     paddingHorizontal: 20,
     paddingBottom: 16,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
   },
   scrollContent: {
     padding: 20,
-    paddingTop: 0, maxWidth: 760, width: '100%', alignSelf: 'center', paddingBottom: 96,
+    paddingTop: 0, maxWidth: 960, width: '100%', alignSelf: 'center', paddingBottom: 96,
   },
   profileCard: {
     flexDirection: 'row',
@@ -613,9 +636,14 @@ const styles = StyleSheet.create({
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
-    justifyContent: 'flex-end',
+    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
+    paddingHorizontal: Platform.OS === 'web' ? 24 : 0,
   },
   helpModal: {
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+    borderRadius: 24,
     borderTopLeftRadius: 24,
     borderTopRightRadius: 24,
     padding: 20,

@@ -5,7 +5,6 @@ import {
   TextInput,
   TouchableOpacity,
   StyleSheet,
-  Alert,
   KeyboardAvoidingView,
   ScrollView,
   Platform,
@@ -31,6 +30,7 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [focusedInput, setFocusedInput] = useState<string | null>(null);
+  const [loginError, setLoginError] = useState<string | null>(null);
   const { signIn, setActive, isLoaded } = useSignIn();
   const { colors } = useTheme();
 
@@ -70,13 +70,14 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
   }, [keyboardHeight, insets.bottom]);
 
   const handleLogin = async () => {
+    setLoginError(null);
     if (!email.trim() || !password.trim()) {
-      Alert.alert('Error', 'Please fill in all fields');
+      setLoginError('Please fill in all fields.');
       return;
     }
 
     if (!isLoaded || !signIn) {
-      Alert.alert('Error', 'Authentication is still loading. Please wait a moment.');
+      setLoginError('Authentication is still loading. Please wait a moment.');
       return;
     }
 
@@ -88,12 +89,19 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
       });
       await setActive({ session: completeSignIn.createdSessionId });
     } catch (error: any) {
-      Alert.alert(
-        'Login Failed',
-        error.errors?.[0]?.longMessage ||
-        error.errors?.[0]?.message ||
+      const clerkError = error.errors?.[0];
+      const message =
+        clerkError?.longMessage ||
+        clerkError?.message ||
         error.message ||
-        'Something went wrong. Please check your credentials.'
+        'Something went wrong. Please check your credentials.';
+      const diagnostics = [
+        clerkError?.code ? `Clerk code: ${clerkError.code}` : null,
+        error.status ? `HTTP status: ${error.status}` : null,
+      ].filter(Boolean);
+
+      setLoginError(
+        diagnostics.length ? `${message}\n\n${diagnostics.join('\n')}` : message
       );
     } finally {
       setSubmitting(false);
@@ -147,6 +155,13 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
           </View>
 
           <View style={styles.form}>
+            {loginError && (
+              <View accessibilityRole="alert" style={styles.errorMessage}>
+                <Ionicons name="alert-circle" size={20} color="#FCA5A5" />
+                <Text style={styles.errorMessageText}>{loginError}</Text>
+              </View>
+            )}
+
             {/* Email Input */}
             <View style={styles.inputContainer}>
               <Text style={styles.inputLabel}>Email</Text>
@@ -161,7 +176,7 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
                 <TextInput
                   style={styles.input}
                   value={email}
-                  onChangeText={setEmail}
+                  onChangeText={(value) => { setEmail(value); setLoginError(null); }}
                   placeholder="Enter your email"
                   placeholderTextColor="#6B7280"
                   keyboardType="email-address"
@@ -188,7 +203,7 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
                 <TextInput
                   style={styles.input}
                   value={password}
-                  onChangeText={setPassword}
+                  onChangeText={(value) => { setPassword(value); setLoginError(null); }}
                   placeholder="Enter your password"
                   placeholderTextColor="#6B7280"
                   secureTextEntry={!showPassword}
@@ -265,13 +280,16 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-    backgroundColor: '#101D22',
+    backgroundColor: '#F4F7F5',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
     paddingTop: 60,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   scrollContentKeyboard: {
     justifyContent: 'flex-start',
@@ -288,19 +306,24 @@ const styles = StyleSheet.create({
   brandText: {
     fontSize: 32,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#102820',
     letterSpacing: 4,
   },
   brandX: {
-    color: '#70E2C6',
+    color: '#08796B',
   },
   card: {
-    backgroundColor: '#192B31',
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 28,
     marginHorizontal: 4,
     borderWidth: 1,
-    borderColor: '#1F1F1F',
+    borderColor: '#E1E9E5',
+    shadowColor: '#18352D',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 3,
   },
   header: {
     alignItems: 'center',
@@ -309,18 +332,35 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 26,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#102820',
     marginBottom: 8,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 15,
-    color: '#9CA3AF',
+    color: '#64736D',
     textAlign: 'center',
     lineHeight: 22,
   },
   form: {
     width: '100%',
+  },
+  errorMessage: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 8,
+    marginBottom: 16,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    backgroundColor: '#FEF2F2',
+  },
+  errorMessageText: {
+    flex: 1,
+    color: '#991B1B',
+    fontSize: 14,
+    lineHeight: 20,
   },
   inputContainer: {
     marginBottom: 16,
@@ -328,16 +368,16 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#D1D5DB',
+    color: '#35443F',
     marginBottom: 8,
     marginLeft: 4,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#23383F',
+    backgroundColor: '#F7FAF8',
     borderWidth: 2,
-    borderColor: '#2A2A2A',
+    borderColor: '#E1E9E5',
     borderRadius: 16,
     paddingHorizontal: 4,
   },
@@ -354,7 +394,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#FFFFFF',
+    color: '#102820',
     paddingVertical: 14,
   },
   eyeButton: {
@@ -370,7 +410,7 @@ const styles = StyleSheet.create({
   },
   forgotPasswordText: {
     fontSize: 14,
-    color: '#70E2C6',
+    color: '#08796B',
     fontWeight: '600',
   },
   loginButton: {
@@ -407,10 +447,10 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#2A2A2A',
+    backgroundColor: '#E1E9E5',
   },
   dividerText: {
-    color: '#6B7280',
+    color: '#64736D',
     paddingHorizontal: 16,
     fontSize: 14,
     textTransform: 'uppercase',
@@ -419,7 +459,7 @@ const styles = StyleSheet.create({
     marginBottom: 20,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#333333',
+    borderColor: '#E1E9E5',
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
@@ -431,7 +471,7 @@ const styles = StyleSheet.create({
   googleButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#000000',
+    color: '#102820',
     letterSpacing: 0.5,
   },
   disabledButton: {
@@ -446,7 +486,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: '#64736D',
   },
   linkButton: {
     flexDirection: 'row',
@@ -458,6 +498,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#70E2C6',
+    color: '#08796B',
   },
 });

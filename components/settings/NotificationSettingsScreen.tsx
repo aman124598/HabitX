@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { enhancedNotificationService, NotificationSettings, DEFAULT_SETTINGS } from '../../lib/enhancedNotificationService';
 import { useTheme } from '../../lib/themeContext';
+import { getErrorMessage } from '../../lib/errorMessage';
 
 interface NotificationSettingsScreenProps {
   onClose?: () => void;
@@ -33,31 +34,36 @@ const NotificationSettingsScreen: React.FC<NotificationSettingsScreenProps> = ({
 
   const loadSettings = async () => {
     try {
+      await enhancedNotificationService.initialize();
       const currentSettings = enhancedNotificationService.getSettings();
       setSettings(currentSettings);
     } catch (error) {
       console.error('Failed to load notification settings:', error);
+      Alert.alert('Could not load notification settings', getErrorMessage(error, 'Please try again.'));
     } finally {
       setLoading(false);
     }
   };
 
-  const updateSetting = async (key: keyof NotificationSettings, value: any) => {
-    if (key === 'enabled' && value && !(await enhancedNotificationService.requestPermissions())) {
-      Alert.alert('Permission needed', 'Allow notifications in device settings to enable reminders.');
-      return;
-    }
-    const newSettings = { ...settings, [key]: value };
-    setSettings(newSettings);
-    
+  const updateSetting = async <K extends keyof NotificationSettings>(
+    key: K,
+    value: NotificationSettings[K],
+  ) => {
     try {
+      if (key === 'enabled' && value === true && !(await enhancedNotificationService.requestPermissions())) {
+        Alert.alert(
+          'Permission needed',
+          'Allow notifications in your device settings to enable reminders.',
+        );
+        return;
+      }
+
       await enhancedNotificationService.saveSettings({ [key]: value });
-      
-      if (newSettings.enabled) await enhancedNotificationService.scheduleDailyReminders();
-      else await enhancedNotificationService.cancelAllNotifications();
+      setSettings(enhancedNotificationService.getSettings());
     } catch (error) {
       console.error('Failed to update notification setting:', error);
-      Alert.alert('Error', 'Failed to update notification settings. Please try again.');
+      setSettings(enhancedNotificationService.getSettings());
+      Alert.alert('Could not update notifications', getErrorMessage(error, 'Please try again.'));
     }
   };
 
@@ -116,27 +122,46 @@ const NotificationSettingsScreen: React.FC<NotificationSettingsScreenProps> = ({
   };
 
   const requestPermissions = async () => {
-    const granted = await enhancedNotificationService.requestPermissions();
-    if (!granted) {
-      Alert.alert(
-        'Permissions Required',
-        'Please enable notifications in your device settings to receive habit reminders.',
-        [{ text: 'OK' }]
-      );
+    try {
+      const granted = await enhancedNotificationService.requestPermissions();
+      if (!granted) {
+        Alert.alert(
+          'Permissions Required',
+          'Please enable notifications in your device settings to receive habit reminders.',
+          [{ text: 'OK' }]
+        );
+      } else {
+        Alert.alert(
+          'Notifications allowed',
+          settings.enabled
+            ? 'Your device can now receive habit reminders.'
+            : 'Turn on Enable Notifications to schedule habit reminders.',
+        );
+      }
+    } catch (error) {
+      console.error('Failed to request notification permissions:', error);
+      Alert.alert('Could not check notification permissions', getErrorMessage(error, 'Please try again.'));
     }
   };
 
   const testNotification = async () => {
     try {
-      await enhancedNotificationService.sendImmediateNotification(
+      const sent = await enhancedNotificationService.sendImmediateNotification(
         '🧪 Test Notification',
         'This is a test notification from your habit tracker!',
         { type: 'test' }
       );
-      Alert.alert('Success', 'Test notification sent!');
+      if (sent) {
+        Alert.alert('Success', 'Test notification sent!');
+      } else {
+        Alert.alert(
+          'Notification not sent',
+          'Enable notifications, allow them in your device settings, and try again outside quiet hours.',
+        );
+      }
     } catch (error) {
       console.error('Failed to send test notification:', error);
-      Alert.alert('Error', 'Failed to send test notification. Please check your settings.');
+      Alert.alert('Could not send test notification', getErrorMessage(error, 'Please check your settings and try again.'));
     }
   };
 
@@ -184,6 +209,29 @@ const NotificationSettingsScreen: React.FC<NotificationSettingsScreenProps> = ({
     );
   }
 
+  if (Platform.OS === 'web') {
+    return (
+      <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
+        <View style={[styles.header, { backgroundColor: colors.card.background, borderBottomColor: colors.border.light }]}>
+          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <Ionicons name="close" size={24} color={colors.text.primary} />
+          </TouchableOpacity>
+          <Text style={[styles.headerTitle, { color: colors.text.primary }]}>Notification Settings</Text>
+          <View style={styles.closeButton} />
+        </View>
+        <View style={styles.unsupportedMessage}>
+          <Ionicons name="phone-portrait-outline" size={32} color={colors.brand.primary} />
+          <Text style={[styles.unsupportedTitle, { color: colors.text.primary }]}>
+            Mobile app notifications
+          </Text>
+          <Text style={[styles.unsupportedBody, { color: colors.text.secondary }]}>
+            Habit reminders are available in the installed iOS and Android apps. Browser notifications are not supported here.
+          </Text>
+        </View>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.container, { backgroundColor: colors.background.primary }]}>
       <View style={[styles.header, { backgroundColor: colors.card.background, borderBottomColor: colors.border.light }]}>
@@ -196,7 +244,11 @@ const NotificationSettingsScreen: React.FC<NotificationSettingsScreenProps> = ({
         </TouchableOpacity>
       </View>
 
-      <ScrollView style={styles.scrollView} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Master Enable/Disable */}
         <View style={styles.section}>
           <SettingRow
@@ -374,6 +426,24 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
+  unsupportedMessage: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 32,
+    gap: 12,
+  },
+  unsupportedTitle: {
+    fontSize: 20,
+    fontWeight: '600',
+    textAlign: 'center',
+  },
+  unsupportedBody: {
+    maxWidth: 480,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: 'center',
+  },
   loadingText: {
     fontSize: 16,
   },
@@ -384,6 +454,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
     ...Platform.select({
       ios: {
         paddingTop: 48,
@@ -405,6 +478,12 @@ const styles = StyleSheet.create({
   },
   scrollView: {
     flex: 1,
+  },
+  scrollContent: {
+    width: '100%',
+    maxWidth: 960,
+    alignSelf: 'center',
+    paddingBottom: 32,
   },
   section: {
     marginVertical: 8,
@@ -428,8 +507,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     marginHorizontal: 16,
-    marginVertical: 2,
-    borderRadius: 8,
+    marginVertical: 4,
+    borderRadius: 14,
   },
   settingLeft: {
     flexDirection: 'row',

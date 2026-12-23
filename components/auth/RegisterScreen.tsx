@@ -158,7 +158,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
 
   if (pendingVerification) {
     return (
-      <View style={[styles.container, { backgroundColor: '#101D22', justifyContent: 'center', padding: 24 }]}>
+      <View style={[styles.container, { backgroundColor: '#F4F7F5', justifyContent: 'center', padding: 24 }]}>
         <View style={styles.card}>
           <Text style={styles.title}>Verify Email</Text>
           <Text style={styles.subtitle}>Enter the code sent to {email}</Text>
@@ -302,7 +302,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
                   style={styles.input}
                   value={password}
                   onChangeText={setPassword}
-                  placeholder="Create a password (min 6 chars)"
+                  placeholder="Create a password (min 8 chars)"
                   placeholderTextColor="#6B7280"
                   secureTextEntry={!showPassword}
                   editable={!isLoading}
@@ -408,13 +408,16 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-    backgroundColor: '#101D22',
+    backgroundColor: '#F4F7F5',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
     paddingTop: 40,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   scrollContentKeyboard: {
     justifyContent: 'flex-start',
@@ -431,19 +434,27 @@ const styles = StyleSheet.create({
   brandText: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#102820',
     letterSpacing: 4,
   },
   brandX: {
-    color: '#70E2C6',
+    color: '#08796B',
   },
   card: {
-    backgroundColor: '#192B31',
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 24,
     marginHorizontal: 4,
     borderWidth: 1,
-    borderColor: '#1F1F1F',
+    borderColor: '#E1E9E5',
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    shadowColor: '#18352D',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 3,
   },
   header: {
     alignItems: 'center',
@@ -452,13 +463,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#102820',
     marginBottom: 8,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: '#64736D',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -471,16 +482,16 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#D1D5DB',
+    color: '#35443F',
     marginBottom: 6,
     marginLeft: 4,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#23383F',
+    backgroundColor: '#F7FAF8',
     borderWidth: 2,
-    borderColor: '#2A2A2A',
+    borderColor: '#E1E9E5',
     borderRadius: 14,
     paddingHorizontal: 4,
   },
@@ -497,7 +508,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 15,
-    color: '#FFFFFF',
+    color: '#102820',
     paddingVertical: 12,
   },
   eyeButton: {
@@ -541,10 +552,10 @@ const styles = StyleSheet.create({
   dividerLine: {
     flex: 1,
     height: 1,
-    backgroundColor: '#2A2A2A',
+    backgroundColor: '#E1E9E5',
   },
   dividerText: {
-    color: '#6B7280',
+    color: '#64736D',
     paddingHorizontal: 16,
     fontSize: 14,
     textTransform: 'uppercase',
@@ -553,7 +564,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#333333',
+    borderColor: '#E1E9E5',
     backgroundColor: '#FFFFFF',
     flexDirection: 'row',
     alignItems: 'center',
@@ -565,7 +576,7 @@ const styles = StyleSheet.create({
   googleButtonText: {
     fontSize: 16,
     fontWeight: '700',
-    color: '#000000',
+    color: '#102820',
     letterSpacing: 0.5,
   },
   disabledButton: {
@@ -580,7 +591,7 @@ const styles = StyleSheet.create({
   },
   footerText: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: '#64736D',
   },
   linkButton: {
     flexDirection: 'row',
@@ -592,6 +603,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#70E2C6',
+    color: '#08796B',
   },
 });

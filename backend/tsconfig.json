@@ -27,6 +27,9 @@
     "exactOptionalPropertyTypes": false,
     "typeRoots": ["./node_modules/@types"]
   },
+  "ts-node": {
+    "files": true
+  },
   "include": ["src/**/*", "src/types/**/*"],
   "exclude": ["node_modules", "dist", "**/*.test.ts"]
 }

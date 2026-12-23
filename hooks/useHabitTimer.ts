@@ -48,20 +48,24 @@ export function useHabitTimer(habitId: string): HabitTimerState {
         let cancelled = false;
 
         (async () => {
-            const state = await getTimerState(habitId);
-            if (cancelled) return;
+            try {
+                const state = await getTimerState(habitId);
+                if (cancelled) return;
 
-            baseElapsedRef.current = state.todayElapsed;
+                baseElapsedRef.current = state.todayElapsed;
 
-            if (state.isRunning && state.startedAt) {
-                startedAtRef.current = state.startedAt;
-                const live = Date.now() - state.startedAt;
-                setElapsed(state.todayElapsed + live);
-                setIsRunning(true);
-                startTick();
-            } else {
-                setElapsed(state.todayElapsed);
-                setIsRunning(false);
+                if (state.isRunning && state.startedAt) {
+                    startedAtRef.current = state.startedAt;
+                    const live = Date.now() - state.startedAt;
+                    setElapsed(state.todayElapsed + live);
+                    setIsRunning(true);
+                    startTick();
+                } else {
+                    setElapsed(state.todayElapsed);
+                    setIsRunning(false);
+                }
+            } catch (error) {
+                console.error('Failed to restore habit timer:', error);
             }
         })();
 

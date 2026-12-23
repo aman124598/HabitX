@@ -3,10 +3,10 @@ import {
   View,
   Text,
   StyleSheet,
-  Dimensions,
   Pressable,
   ScrollView,
   Platform,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,8 +19,6 @@ import Animated, {
   Extrapolation,
 } from 'react-native-reanimated';
 import { useTheme } from '../../lib/themeContext';
-
-const { width, height } = Dimensions.get('window');
 
 // ─── Slide Data ──────────────────────────────────────────────────
 interface Slide {
@@ -81,6 +79,7 @@ export default function TutorialScreen({ onComplete }: TutorialScreenProps) {
   const [currentIndex, setCurrentIndex] = useState(0);
   const scrollViewRef = useRef<ScrollView>(null);
   const { colors, isDark } = useTheme();
+  const { width } = useWindowDimensions();
 
   const handleNext = () => {
     if (currentIndex < slides.length - 1) {
@@ -270,6 +269,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginBottom: 10,
     letterSpacing: -0.5,
+    width: '100%',
+    maxWidth: 600,
   },
   subtitle: {
     fontSize: 15,
@@ -277,6 +278,7 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     marginBottom: 28,
     paddingHorizontal: 10,
+    maxWidth: 600,
   },
 
   // ── Features ──
@@ -310,6 +312,9 @@ const styles = StyleSheet.create({
   bottomSection: {
     paddingHorizontal: 32,
     paddingBottom: Platform.OS === 'ios' ? 50 : 36,
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
   },
   dots: {
     flexDirection: 'row',

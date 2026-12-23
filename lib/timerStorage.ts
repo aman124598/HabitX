@@ -34,12 +34,19 @@ function todayStr(): string {
 // ─── Running timer management ────────────────────────────────────
 
 async function getRunningTimers(): Promise<Record<string, number>> {
-  try {
-    const raw = await AsyncStorage.getItem(RUNNING_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
+  const raw = await AsyncStorage.getItem(RUNNING_KEY);
+  if (!raw) return {};
+
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Saved running timer data is invalid.');
   }
+  for (const startedAt of Object.values(parsed)) {
+    if (typeof startedAt !== 'number' || !Number.isFinite(startedAt) || startedAt <= 0) {
+      throw new Error('Saved running timer data is invalid.');
+    }
+  }
+  return parsed as Record<string, number>;
 }
 
 async function setRunningTimers(map: Record<string, number>): Promise<void> {
@@ -49,11 +56,23 @@ async function setRunningTimers(map: Record<string, number>): Promise<void> {
 // ─── Day log management ──────────────────────────────────────────
 
 async function getDayLogRaw(habitId: string, date: string): Promise<TimerDayLog> {
-  try {
-    const raw = await AsyncStorage.getItem(dayLogKey(habitId, date));
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return { elapsed: 0, sessions: [] };
+  const raw = await AsyncStorage.getItem(dayLogKey(habitId, date));
+  if (!raw) return { elapsed: 0, sessions: [] };
+
+  const parsed: unknown = JSON.parse(raw);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Saved timer history is invalid.');
+  }
+  const log = parsed as Partial<TimerDayLog>;
+  const validSessions = Array.isArray(log.sessions) && log.sessions.every(session =>
+    Number.isFinite(session?.start) &&
+    Number.isFinite(session?.end) &&
+    session.end >= session.start
+  );
+  if (!Number.isFinite(log.elapsed) || (log.elapsed ?? -1) < 0 || !validSessions) {
+    throw new Error('Saved timer history is invalid.');
+  }
+  return log as TimerDayLog;
 }
 
 async function saveDayLog(habitId: string, date: string, log: TimerDayLog): Promise<void> {
@@ -68,7 +87,9 @@ async function saveDayLog(habitId: string, date: string, log: TimerDayLog): Prom
 export async function startTimer(habitId: string): Promise<void> {
   const running = await getRunningTimers();
   if (running[habitId]) return; // already running
-  running[habitId] = Date.now();
+  const log = await getDayLogRaw(habitId, todayStr());
+  const latestSessionEnd = Math.max(0, ...log.sessions.map(session => session.end));
+  running[habitId] = Math.max(Date.now(), latestSessionEnd + 1);
   await setRunningTimers(running);
 }
 
@@ -82,19 +103,21 @@ export async function stopTimer(habitId: string): Promise<number> {
   if (!startedAt) return 0;
 
   const now = Date.now();
-  const duration = now - startedAt;
-
-  // Remove from running map
-  delete running[habitId];
-  await setRunningTimers(running);
-
-  // Persist session to today's log
   const today = todayStr();
   const log = await getDayLogRaw(habitId, today);
-  log.sessions.push({ start: startedAt, end: now });
-  log.elapsed += duration;
-  await saveDayLog(habitId, today, log);
+  const existingSession = log.sessions.find(session => session.start === startedAt);
+  const duration = existingSession
+    ? existingSession.end - existingSession.start
+    : Math.max(0, now - startedAt);
 
+  if (!existingSession) {
+    log.sessions.push({ start: startedAt, end: startedAt + duration });
+    log.elapsed += duration;
+    await saveDayLog(habitId, today, log);
+  }
+
+  delete running[habitId];
+  await setRunningTimers(running);
   return duration;
 }
 
@@ -122,9 +145,14 @@ export async function getTimerState(habitId: string): Promise<{
   todayElapsed: number;   // total ms logged today (excluding current running session)
 }> {
   const running = await getRunningTimers();
-  const startedAt = running[habitId] || null;
   const today = todayStr();
   const log = await getDayLogRaw(habitId, today);
+  let startedAt = running[habitId] || null;
+  if (startedAt && log.sessions.some(session => session.start === startedAt)) {
+    delete running[habitId];
+    await setRunningTimers(running);
+    startedAt = null;
+  }
 
   return {
     isRunning: !!startedAt,
@@ -175,17 +203,25 @@ export async function getTodayTotalForHabits(habitIds: string[]): Promise<{
   // Also account for currently-running timers
   const running = await getRunningTimers();
   const now = Date.now();
+  let recoveredRunningTimer = false;
 
   for (const habitId of habitIds) {
     const log = await getDayLogRaw(habitId, today);
     let elapsed = log.elapsed;
     // Add currently running time if applicable
     if (running[habitId]) {
-      elapsed += now - running[habitId];
+      if (log.sessions.some(session => session.start === running[habitId])) {
+        delete running[habitId];
+        recoveredRunningTimer = true;
+      } else {
+        elapsed += now - running[habitId];
+      }
     }
     perHabit.push({ habitId, elapsed });
     total += elapsed;
   }
+
+  if (recoveredRunningTimer) await setRunningTimers(running);
 
   return { total, perHabit };
 }

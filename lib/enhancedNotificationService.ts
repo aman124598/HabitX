@@ -1,18 +1,8 @@
 import * as Notifications from 'expo-notifications';
-import * as BackgroundFetch from 'expo-background-fetch';
-import * as TaskManager from 'expo-task-manager';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import SafeNotifications from './safeNotifications';
 
-// Background task names
-const MORNING_REMINDER_TASK = 'morning-reminder-task';
-const EVENING_REMINDER_TASK = 'evening-reminder-task';
-const STREAK_CHECK_TASK = 'streak-check-task';
-
-// Storage keys
 const SETTINGS_KEY = 'notification_settings';
-const LAST_STREAK_CHECK_KEY = 'last_streak_check';
 
 interface NotificationSettings {
   enabled: boolean;
@@ -20,14 +10,14 @@ interface NotificationSettings {
   eveningReminders: boolean;
   streakReminders: boolean;
   motivationalMessages: boolean;
-  morningTime: string; // "07:30"
-  eveningTime: string; // "19:30"
-  quietHoursStart: string; // "22:00"
-  quietHoursEnd: string; // "07:00"
+  morningTime: string;
+  eveningTime: string;
+  quietHoursStart: string;
+  quietHoursEnd: string;
 }
 
 const DEFAULT_SETTINGS: NotificationSettings = {
-  enabled: true,
+  enabled: false,
   morningReminders: true,
   eveningReminders: true,
   streakReminders: true,
@@ -38,483 +28,293 @@ const DEFAULT_SETTINGS: NotificationSettings = {
   quietHoursEnd: '07:00',
 };
 
+const REMINDER_TYPES = new Set([
+  'morning_reminder',
+  'evening_reminder',
+  'streak_motivation',
+]);
+
 class EnhancedNotificationService {
-  private settings: NotificationSettings = DEFAULT_SETTINGS;
+  private settings: NotificationSettings = { ...DEFAULT_SETTINGS };
   private isInitialized = false;
+  private initialization: Promise<void> | null = null;
 
-  constructor() {
-    this.initializeBackgroundTasks();
-  }
-
-  // Initialize background tasks
-  private initializeBackgroundTasks() {
-    // Morning reminder task
-    TaskManager.defineTask(MORNING_REMINDER_TASK, async () => {
-      try {
-        await this.loadSettings();
-        if (this.settings.enabled && this.settings.morningReminders) {
-          await this.sendMorningReminder();
-        }
-        return BackgroundFetch.BackgroundFetchResult.NewData;
-      } catch (error) {
-        console.error('Morning reminder task error:', error);
-        return BackgroundFetch.BackgroundFetchResult.Failed;
-      }
-    });
-
-    // Evening reminder task
-    TaskManager.defineTask(EVENING_REMINDER_TASK, async () => {
-      try {
-        await this.loadSettings();
-        if (this.settings.enabled && this.settings.eveningReminders) {
-          await this.sendEveningReminder();
-        }
-        return BackgroundFetch.BackgroundFetchResult.NewData;
-      } catch (error) {
-        console.error('Evening reminder task error:', error);
-        return BackgroundFetch.BackgroundFetchResult.Failed;
-      }
-    });
-
-    // Streak check task
-    TaskManager.defineTask(STREAK_CHECK_TASK, async () => {
-      try {
-        await this.loadSettings();
-        if (this.settings.enabled && this.settings.streakReminders) {
-          await this.checkStreakStatus();
-        }
-        return BackgroundFetch.BackgroundFetchResult.NewData;
-      } catch (error) {
-        console.error('Streak check task error:', error);
-        return BackgroundFetch.BackgroundFetchResult.Failed;
-      }
-    });
-  }
-
-  // Initialize the service
-  async initialize() {
+  async initialize(): Promise<void> {
     if (this.isInitialized) return;
+    if (!this.initialization) {
+      this.initialization = this.initializeService();
+    }
 
     try {
-      await this.loadSettings();
-      await this.setupNotificationHandler();
-      await this.setupAndroidChannel();
+      await this.initialization;
+    } finally {
+      this.initialization = null;
+    }
+  }
 
-      await this.registerBackgroundTasks();
+  private async initializeService(): Promise<void> {
+    await this.loadSettings();
+
+    if (Platform.OS === 'web') {
       this.isInitialized = true;
-      console.log('Enhanced notification service initialized');
-    } catch (error) {
-      console.error('Failed to initialize notification service:', error);
+      return;
     }
-  }
 
-  // Create Android notification channel (required for Android 8+)
-  private async setupAndroidChannel() {
-    if (Platform.OS === 'android') {
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'Habit Reminders',
-        importance: Notifications.AndroidImportance.HIGH,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#DC2626',
-        sound: 'default',
-      });
-      await Notifications.setNotificationChannelAsync('streaks', {
-        name: 'Streak Alerts',
-        importance: Notifications.AndroidImportance.DEFAULT,
-        sound: 'default',
-      });
-    }
-  }
-
-  // Setup notification handler
-  private async setupNotificationHandler() {
-    SafeNotifications.setNotificationHandler({
+    Notifications.setNotificationHandler({
       handleNotification: async () => {
-        const isQuietHours = this.isQuietHours();
+        const showNotification = !this.isQuietHours();
         return {
-          shouldShowAlert: !isQuietHours,
-          shouldShowBanner: !isQuietHours,
-          shouldShowList: true,
-          shouldPlaySound: !isQuietHours,
+          shouldShowAlert: showNotification,
+          shouldShowBanner: showNotification,
+          shouldShowList: showNotification,
+          shouldPlaySound: showNotification,
           shouldSetBadge: false,
         };
       },
     });
+
+    await this.setupAndroidChannel();
+
+    const { granted } = await Notifications.getPermissionsAsync();
+    if (this.settings.enabled && granted) {
+      await this.scheduleDailyRemindersInternal();
+    } else {
+      await this.cancelReminderNotifications();
+    }
+
+    this.isInitialized = true;
   }
 
-  // Load settings from storage
-  private async loadSettings() {
-    try {
-      const settingsJson = await AsyncStorage.getItem(SETTINGS_KEY);
-      if (settingsJson) {
-        this.settings = { ...DEFAULT_SETTINGS, ...JSON.parse(settingsJson) };
-      }
-    } catch (error) {
-      console.error('Failed to load notification settings:', error);
-      this.settings = DEFAULT_SETTINGS;
+  private async setupAndroidChannel(): Promise<void> {
+    if (Platform.OS !== 'android') return;
+
+    await Notifications.setNotificationChannelAsync('habit-reminders', {
+      name: 'Habit Reminders',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: '#DC2626',
+      sound: 'default',
+    });
+    await Notifications.setNotificationChannelAsync('habit-streaks', {
+      name: 'Streak Alerts',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      sound: 'default',
+    });
+  }
+
+  private async loadSettings(): Promise<void> {
+    const settingsJson = await AsyncStorage.getItem(SETTINGS_KEY);
+    if (!settingsJson) {
+      this.settings = { ...DEFAULT_SETTINGS };
+      return;
+    }
+
+    const savedSettings: unknown = JSON.parse(settingsJson);
+    if (!savedSettings || typeof savedSettings !== 'object' || Array.isArray(savedSettings)) {
+      throw new Error('Saved notification settings are invalid.');
+    }
+
+    this.settings = { ...DEFAULT_SETTINGS, ...savedSettings as Partial<NotificationSettings> };
+  }
+
+  async saveSettings(settings: Partial<NotificationSettings>): Promise<void> {
+    await this.initialize();
+    const updatedSettings = { ...this.settings, ...settings };
+    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(updatedSettings));
+    this.settings = updatedSettings;
+
+    if (Platform.OS === 'web') return;
+    const { granted } = await Notifications.getPermissionsAsync();
+    if (updatedSettings.enabled && !granted) {
+      await this.cancelReminderNotifications();
+      throw new Error('Notification permission is not granted. Allow notifications in device settings.');
+    }
+    if (updatedSettings.enabled) {
+      await this.scheduleDailyRemindersInternal();
+    } else {
+      await this.cancelReminderNotifications();
     }
   }
 
-  // Save settings to storage
-  async saveSettings(settings: Partial<NotificationSettings>) {
-    try {
-      this.settings = { ...this.settings, ...settings };
-      await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
-
-      // Re-register background tasks if settings changed
-      if (settings.morningTime || settings.eveningTime || settings.enabled !== undefined) {
-        await this.registerBackgroundTasks();
-      }
-    } catch (error) {
-      throw error;
-    }
-  }
-
-  // Get current settings
   getSettings(): NotificationSettings {
     return { ...this.settings };
   }
 
-  // Check if it's quiet hours
   private isQuietHours(time?: string): boolean {
-    const now = new Date();
-    const [hour, minute] = time ? time.split(':').map(Number) : [now.getHours(), now.getMinutes()];
+    const [hour, minute] = (time ?? this.getCurrentTime()).split(':').map(Number);
     const currentTime = hour * 60 + minute;
+    const [startHour, startMinute] = this.settings.quietHoursStart.split(':').map(Number);
+    const [endHour, endMinute] = this.settings.quietHoursEnd.split(':').map(Number);
+    const quietStart = startHour * 60 + startMinute;
+    const quietEnd = endHour * 60 + endMinute;
 
-    const [quietStart, startMinute] = this.settings.quietHoursStart.split(':').map(Number);
-    const [quietEnd, endMinute] = this.settings.quietHoursEnd.split(':').map(Number);
+    if (quietStart > quietEnd) {
+      return currentTime >= quietStart || currentTime < quietEnd;
+    }
+    return currentTime >= quietStart && currentTime < quietEnd;
+  }
 
-    const quietStartMinutes = quietStart * 60 + startMinute;
-    const quietEndMinutes = quietEnd * 60 + endMinute;
+  private getCurrentTime(): string {
+    const now = new Date();
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+  }
 
-    // Handle overnight quiet hours (e.g., 22:00 to 07:00)
-    if (quietStartMinutes > quietEndMinutes) {
-      return currentTime >= quietStartMinutes || currentTime < quietEndMinutes;
+  async scheduleDailyReminders(): Promise<void> {
+    await this.initialize();
+    await this.scheduleDailyRemindersInternal();
+  }
+
+  private async scheduleDailyRemindersInternal(): Promise<void> {
+    if (Platform.OS === 'web' || !this.settings.enabled) return;
+
+    const { granted } = await Notifications.getPermissionsAsync();
+    if (!granted) {
+      await this.cancelReminderNotifications();
+      throw new Error('Notification permission is not granted. Allow notifications in device settings.');
     }
 
-    return currentTime >= quietStartMinutes && currentTime < quietEndMinutes;
-  }
+    await this.cancelReminderNotifications();
 
-  // Register background tasks
-  private async registerBackgroundTasks() {
-    try {
-      if (!this.settings.enabled) {
-        await this.unregisterBackgroundTasks();
-        return;
-      }
-
-      await BackgroundFetch.registerTaskAsync(STREAK_CHECK_TASK, {
-        minimumInterval: 30 * 60, // 30 minutes
-        stopOnTerminate: false,
-        startOnBoot: true,
-      });
-
-      console.log('Background tasks registered successfully');
-    } catch (error) {
-      console.error('Failed to register background tasks:', error);
+    if (this.settings.morningReminders && !this.isQuietHours(this.settings.morningTime)) {
+      const [hour, minute] = this.settings.morningTime.split(':').map(Number);
+      await this.scheduleReminder(
+        'morning_reminder',
+        '🌅 Good Morning!',
+        this.settings.motivationalMessages
+          ? 'Start your day with purpose - check your habits!'
+          : 'Check your habits to start the day.',
+        hour,
+        minute,
+        'habit-reminders',
+      );
     }
-  }
 
-  // Unregister all background tasks
-  private async unregisterBackgroundTasks() {
-    try {
-      const registeredTasks = await TaskManager.getRegisteredTasksAsync();
-
-      for (const task of registeredTasks) {
-        if ([MORNING_REMINDER_TASK, EVENING_REMINDER_TASK, STREAK_CHECK_TASK].includes(task.taskName)) {
-          await BackgroundFetch.unregisterTaskAsync(task.taskName);
-        }
-      }
-
-      console.log('Background tasks unregistered');
-    } catch (error) {
-      console.error('Failed to unregister background tasks:', error);
+    if (this.settings.eveningReminders && !this.isQuietHours(this.settings.eveningTime)) {
+      const [hour, minute] = this.settings.eveningTime.split(':').map(Number);
+      await this.scheduleReminder(
+        'evening_reminder',
+        '🌙 Evening Check-in',
+        this.settings.motivationalMessages
+          ? "Don't forget to complete your habits before bed."
+          : 'Check which habits you have left for today.',
+        hour,
+        minute,
+        'habit-reminders',
+      );
     }
-  }
 
-  // Send morning reminder
-  private async sendMorningReminder() {
-    if (this.isQuietHours()) return;
-
-    const morningMessages = [
-      'Good morning! 🌅 Start your day with purpose - check your habits!',
-      'Rise and shine! ☀️ Your habits are waiting to be conquered today.',
-      'New day, new opportunities! 💪 Let\'s build those habits together.',
-      'Morning motivation! 🚀 Small steps lead to big changes.',
-      'Good morning! 🌟 Your future self will thank you for today\'s habits.',
-      'Start strong! 🎯 Every habit completed is a victory.',
-      'Morning reminder! ✨ Consistency is the key to success.',
-    ];
-
-    const message = morningMessages[Math.floor(Math.random() * morningMessages.length)];
-
-    await SafeNotifications.scheduleNotificationAsync({
-      content: {
-        title: '🌅 Good Morning!',
-        body: message,
-        data: { type: 'morning_reminder' },
-        sound: 'default',
-        ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
-      },
-      trigger: null,
-    });
-
-    console.log('Morning reminder sent');
-  }
-
-  // Send evening reminder
-  private async sendEveningReminder() {
-    if (this.isQuietHours()) return;
-
-    const eveningMessages = [
-      'Evening check! 🌙 Don\'t forget to complete your habits before bed.',
-      'End strong! 💪 Mark off those remaining habits for the day.',
-      'Almost there! 🎯 Complete your habits and keep your streak alive.',
-      'Evening reminder! 🔥 Your dedication today builds tomorrow\'s success.',
-      'Finish the day right! ✅ Check off your completed habits.',
-      'Last call! ⏰ Complete your habits and earn that XP.',
-      'Evening motivation! 🌟 Every habit matters, even the small ones.',
-    ];
-
-    const message = eveningMessages[Math.floor(Math.random() * eveningMessages.length)];
-
-    await SafeNotifications.scheduleNotificationAsync({
-      content: {
-        title: '🌙 Evening Check-in',
-        body: message,
-        data: { type: 'evening_reminder' },
-        sound: 'default',
-        ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
-      },
-      trigger: null,
-    });
-
-    console.log('Evening reminder sent');
-  }
-
-  // Check streak status
-  private async checkStreakStatus() {
-    try {
-      const lastCheckStr = await AsyncStorage.getItem(LAST_STREAK_CHECK_KEY);
-      const now = new Date();
-
-      // Only check once per day
-      if (lastCheckStr) {
-        const lastCheck = new Date(lastCheckStr);
-        if (now.toDateString() === lastCheck.toDateString()) {
-          return;
-        }
-      }
-
-      // Send motivational streak reminders
-      await this.sendStreakMotivation();
-
-      await AsyncStorage.setItem(LAST_STREAK_CHECK_KEY, now.toISOString());
-    } catch (error) {
-      console.error('Failed to check streak status:', error);
+    if (this.settings.streakReminders && !this.isQuietHours('14:00')) {
+      await this.scheduleReminder(
+        'streak_motivation',
+        '🔥 Streak Check',
+        "Don't break your streak! Complete your habits today.",
+        14,
+        0,
+        'habit-streaks',
+      );
     }
   }
 
-  // Send streak motivation
-  private async sendStreakMotivation() {
-    if (this.isQuietHours()) return;
-
-    const streakMessages = [
-      '🔥 Keep your streak alive! Don\'t break the chain.',
-      '💪 Consistency beats perfection. Keep going!',
-      '🎯 Your streak is your superpower. Maintain it!',
-      '⚡ Every day counts. Keep building those habits!',
-      '🏆 Champions maintain their streaks. You\'ve got this!',
-      '🌟 Your dedication is showing. Don\'t stop now!',
-      '🚀 Streak power activated! Keep the momentum going.',
-    ];
-
-    const message = streakMessages[Math.floor(Math.random() * streakMessages.length)];
-
-    await SafeNotifications.scheduleNotificationAsync({
-      content: {
-        title: '🔥 Streak Reminder',
-        body: message,
-        data: { type: 'streak_motivation' },
-        sound: 'default',
-        ...(Platform.OS === 'android' ? { channelId: 'streaks' } : {}),
-      },
-      trigger: null,
-    });
-
-    console.log('Streak motivation sent');
-  }
-
-  // Schedule daily reminders
-  async scheduleDailyReminders() {
-    try {
-      if (!this.settings.enabled) return;
-
-      // Cancel existing scheduled notifications
-      await SafeNotifications.cancelAllScheduledNotificationsAsync();
-
-      // Schedule morning reminder
-      if (this.settings.morningReminders && !this.isQuietHours(this.settings.morningTime)) {
-        const [morningHour, morningMinute] = this.settings.morningTime.split(':').map(Number);
-        const morningTrigger = SafeNotifications.createTrigger({
-          type: 'calendar',
-          hour: morningHour,
-          minute: morningMinute,
-          repeats: true,
-        });
-        if (morningTrigger) {
-          await SafeNotifications.scheduleNotificationAsync({
-            content: {
-              title: '🌅 Good Morning!',
-              body: 'Start your day with purpose - check your habits!',
-              data: { type: 'morning_reminder' },
-              sound: 'default',
-              ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
-            },
-            trigger: morningTrigger,
-          });
-        }
-      }
-
-      // Schedule evening reminder
-      if (this.settings.eveningReminders && !this.isQuietHours(this.settings.eveningTime)) {
-        const [eveningHour, eveningMinute] = this.settings.eveningTime.split(':').map(Number);
-        const eveningTrigger = SafeNotifications.createTrigger({
-          type: 'calendar',
-          hour: eveningHour,
-          minute: eveningMinute,
-          repeats: true,
-        });
-        if (eveningTrigger) {
-          await SafeNotifications.scheduleNotificationAsync({
-            content: {
-              title: '🌙 Evening Check-in',
-              body: 'Don\'t forget to complete your habits before bed.',
-              data: { type: 'evening_reminder' },
-              sound: 'default',
-              ...(Platform.OS === 'android' ? { channelId: 'default' } : {}),
-            },
-            trigger: eveningTrigger,
-          });
-        }
-      }
-
-      // Schedule a midday streak reminder
-      if (this.settings.streakReminders && !this.isQuietHours('14:00')) {
-        const streakTrigger = SafeNotifications.createTrigger({
-          type: 'calendar',
-          hour: 14,
-          minute: 0,
-          repeats: true,
-        });
-        if (streakTrigger) {
-          await SafeNotifications.scheduleNotificationAsync({
-            content: {
-              title: '🔥 Streak Check',
-              body: 'Don\'t break your streak! Complete your habits today.',
-              data: { type: 'streak_motivation' },
-              sound: 'default',
-              ...(Platform.OS === 'android' ? { channelId: 'streaks' } : {}),
-            },
-            trigger: streakTrigger,
-          });
-        }
-      }
-
-      console.log('Daily reminders scheduled successfully');
-    } catch (error) {
-      console.error('Failed to schedule daily reminders:', error);
-    }
-  }
-
-  // Send immediate notification
-  async sendImmediateNotification(title: string, body: string, data: any = {}) {
-    if (!this.settings.enabled) return;
-    if (this.isQuietHours()) return;
-
-    await SafeNotifications.scheduleNotificationAsync({
+  private async scheduleReminder(
+    type: string,
+    title: string,
+    body: string,
+    hour: number,
+    minute: number,
+    channelId: string,
+  ): Promise<void> {
+    await Notifications.scheduleNotificationAsync({
       content: {
         title,
         body,
-        data,
+        data: { type },
         sound: 'default',
+        ...(Platform.OS === 'android' ? { channelId } : {}),
       },
-      trigger: null,
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour,
+        minute,
+        ...(Platform.OS === 'android' ? { channelId } : {}),
+      },
     });
   }
 
-  // Request permissions
+  async sendImmediateNotification(
+    title: string,
+    body: string,
+    data: Record<string, unknown> = {},
+  ): Promise<boolean> {
+    await this.initialize();
+    if (Platform.OS === 'web' || !this.settings.enabled || this.isQuietHours()) return false;
+
+    const { granted } = await Notifications.getPermissionsAsync();
+    if (!granted) return false;
+
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, data, sound: 'default' },
+      trigger: null,
+    });
+    return true;
+  }
+
   async requestPermissions(): Promise<boolean> {
-    try {
-      const { status: existingStatus } = await Notifications.getPermissionsAsync();
-      let finalStatus = existingStatus;
+    await this.initialize();
+    if (Platform.OS === 'web') return false;
 
-      if (existingStatus !== 'granted') {
-        const { status } = await Notifications.requestPermissionsAsync();
-        finalStatus = status;
-      }
+    const current = await Notifications.getPermissionsAsync();
+    if (current.granted) return true;
+    if (current.canAskAgain === false) return false;
 
-      // Request background app refresh permissions on iOS
-      if (Platform.OS === 'ios') {
-        const backgroundStatus = await BackgroundFetch.getStatusAsync();
-        if (backgroundStatus === BackgroundFetch.BackgroundFetchStatus.Denied) {
-          console.warn('Background fetch is disabled');
-        }
-      }
-
-      return finalStatus === 'granted';
-    } catch (error) {
-      console.error('Failed to request permissions:', error);
-      return false;
+    const requested = await Notifications.requestPermissionsAsync();
+    if (requested.granted && this.settings.enabled) {
+      await this.scheduleDailyReminders();
     }
+    return requested.granted;
   }
 
-  // Handle notification tap
-  handleNotificationResponse(response: Notifications.NotificationResponse) {
-    const data = response.notification.request.content.data;
-
-    // Navigation logic based on notification type
-    switch (data.type) {
-      case 'morning_reminder':
-      case 'evening_reminder':
-        // Navigate to home screen
-        break;
-      case 'streak_motivation':
-        // Navigate to habit details or stats
-        break;
-      default:
-        break;
-    }
+  async cancelAllNotifications(): Promise<void> {
+    await this.cancelReminderNotifications();
   }
 
-  // Cancel all notifications
-  async cancelAllNotifications() {
-    try {
-      await SafeNotifications.cancelAllScheduledNotificationsAsync();
-      await this.unregisterBackgroundTasks();
-      console.log('All notifications cancelled');
-    } catch (error) {
-      console.error('Failed to cancel notifications:', error);
-    }
+  private async cancelReminderNotifications(): Promise<void> {
+    if (Platform.OS === 'web') return;
+
+    const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+    const reminderIds = scheduled
+      .filter(notification => {
+        const type = notification.content.data.type;
+        return typeof type === 'string' && REMINDER_TYPES.has(type);
+      })
+      .map(notification => notification.identifier);
+
+    await Promise.all(
+      reminderIds.map(identifier =>
+        Notifications.cancelScheduledNotificationAsync(identifier),
+      ),
+    );
   }
 
-  // Get debug info
-  async getDebugInfo() {
-    try {
-      const scheduledNotifications = await SafeNotifications.getAllScheduledNotificationsAsync();
-      const registeredTasks = await TaskManager.getRegisteredTasksAsync();
+  async getDebugInfo(): Promise<{
+    settings: NotificationSettings;
+    scheduledNotifications: number;
+    isQuietHours: boolean;
+    isInitialized: boolean;
+  }> {
+    await this.initialize();
+    const scheduledNotifications = Platform.OS === 'web'
+      ? []
+      : await Notifications.getAllScheduledNotificationsAsync();
 
-      return {
-        settings: this.settings,
-        scheduledNotifications: scheduledNotifications.length,
-        registeredTasks: registeredTasks.map(task => task.taskName),
-        isQuietHours: this.isQuietHours(),
-        isInitialized: this.isInitialized,
-      };
-    } catch (error) {
-      console.error('Failed to get debug info:', error);
-      return null;
-    }
+    return {
+      settings: this.getSettings(),
+      scheduledNotifications: scheduledNotifications.filter(notification => {
+        const type = notification.content.data.type;
+        return typeof type === 'string' && REMINDER_TYPES.has(type);
+      }).length,
+      isQuietHours: this.isQuietHours(),
+      isInitialized: this.isInitialized,
+    };
   }
 }
 

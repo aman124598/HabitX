@@ -18,7 +18,7 @@ import Animated, {
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemedText } from './Themed';
 import { useTheme } from '../lib/themeContext';
-import { formatElapsed } from '../lib/timerStorage';
+import { formatElapsed, stopTimer } from '../lib/timerStorage';
 
 /**
  * A floating capsule pill that appears at the top of the screen
@@ -67,6 +67,14 @@ export default function TimerPill() {
                     const today = todayStr();
                     const logRaw = await AsyncStorage.getItem(`timer:log:${id}:${today}`);
                     const dayLog = logRaw ? JSON.parse(logRaw) : { elapsed: 0 };
+                    if (dayLog.sessions?.some((session: { start: number }) => session.start === startedAt)) {
+                        await stopTimer(id);
+                        setRunningHabitId(null);
+                        setElapsed(dayLog.elapsed || 0);
+                        startedAtRef.current = 0;
+                        baseElapsedRef.current = 0;
+                        return;
+                    }
                     baseElapsedRef.current = dayLog.elapsed || 0;
 
                     setRunningHabitId(id);
@@ -79,7 +87,9 @@ export default function TimerPill() {
                         baseElapsedRef.current = 0;
                     }
                 }
-            } catch { }
+            } catch (error) {
+                console.error('Could not restore a saved timer:', error);
+            }
         };
 
         check(); // initial check

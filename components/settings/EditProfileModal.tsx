@@ -17,6 +17,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ThemedText } from '../Themed';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
+import { getErrorMessage } from '../../lib/errorMessage';
 
 
 
@@ -39,9 +40,12 @@ export default function EditProfileModal({ visible, onClose }: EditProfileModalP
         if (visible) {
             setUsername(user?.username || '');
             setHasChanges(false);
-            AsyncStorage.getItem(AVATAR_STORAGE_KEY).then(stored => {
-                setAvatarUri(stored || user?.avatar || null);
-            });
+            AsyncStorage.getItem(AVATAR_STORAGE_KEY)
+                .then(stored => setAvatarUri(stored || user?.avatar || null))
+                .catch(error => {
+                    console.error('Could not load saved profile picture:', error);
+                    Alert.alert('Could not load profile picture', getErrorMessage(error, 'Please try again.'));
+                });
         }
     }, [visible, user]);
 
@@ -75,7 +79,7 @@ export default function EditProfileModal({ visible, onClose }: EditProfileModalP
             }
         } catch (err) {
             console.error('Gallery error:', err);
-            Alert.alert('Error', 'Could not open gallery.');
+            Alert.alert('Could not open gallery', getErrorMessage(err, 'Check photo permissions and try again.'));
         }
     };
 
@@ -108,7 +112,7 @@ export default function EditProfileModal({ visible, onClose }: EditProfileModalP
             onClose();
         } catch (error: any) {
             console.error('Save error:', error);
-            Alert.alert('Failed', error?.message || 'Could not update profile.');
+            Alert.alert('Could not save profile', getErrorMessage(error, 'Please try again.'));
         } finally {
             setIsSaving(false);
         }
@@ -241,12 +245,18 @@ const styles = StyleSheet.create({
     overlay: {
         flex: 1,
         backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        justifyContent: 'flex-end',
+        justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
+        paddingHorizontal: Platform.OS === 'web' ? 24 : 0,
     },
     modal: {
+        width: '100%',
+        maxWidth: 560,
+        alignSelf: 'center',
+        borderRadius: Platform.OS === 'web' ? 24 : 0,
         borderTopLeftRadius: 24,
         borderTopRightRadius: 24,
         maxHeight: '85%',
+        overflow: 'hidden',
     },
     header: {
         flexDirection: 'row',

@@ -1,7 +1,6 @@
 import { useEffect, useRef } from 'react';
 import * as Notifications from 'expo-notifications';
 import SafeNotifications from '../lib/safeNotifications';
-import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { enhancedNotificationService } from '../lib/enhancedNotificationService';
 import { useRouter } from 'expo-router';
@@ -12,34 +11,11 @@ export function useNotifications() {
   const router = useRouter();
 
   useEffect(() => {
-    // Request permissions and initialize notifications
-    const initializeNotifications = async () => {
-      try {
-        // Check if we're in Expo Go to avoid push notification errors
-        const isExpoGo = Constants.appOwnership === 'expo';
-        
-        if (isExpoGo && Platform.OS === 'android') {
-          console.warn('Running in Expo Go - some notification features may be limited');
-        }
+    if (Platform.OS === 'web') return;
 
-        // Initialize the enhanced notification service
-        await enhancedNotificationService.initialize();
-        
-        const hasPermission = enhancedNotificationService.getSettings().enabled && await enhancedNotificationService.requestPermissions();
-        if (hasPermission) {
-          // Schedule daily reminders (morning and evening)
-          await enhancedNotificationService.scheduleDailyReminders();
-          console.log('Enhanced notifications initialized successfully');
-        } else {
-          await enhancedNotificationService.cancelAllNotifications();
-        }
-      } catch (error) {
-        console.error('Failed to initialize notifications:', error);
-        // Don't crash the app if notifications fail
-      }
-    };
-
-    initializeNotifications();
+    enhancedNotificationService.initialize().catch(error => {
+      console.error('Failed to initialize notifications:', error);
+    });
 
     // Listen for notifications while app is in foreground
     notificationListener.current = SafeNotifications.addNotificationReceivedListener(notification => {
@@ -54,7 +30,7 @@ export function useNotifications() {
 
     // Listen for user interactions with notifications
     responseListener.current = SafeNotifications.addNotificationResponseReceivedListener(response => {
-      const data = response.notification.request.content.data as any;
+      const data = response.notification.request.content.data;
       console.log('Notification response received:', data);
 
       // Handle navigation based on notification type
@@ -75,8 +51,6 @@ export function useNotifications() {
           router.navigate('/(tabs)/stats');
           break;
         default:
-          // Handle notification response with enhanced service
-          enhancedNotificationService.handleNotificationResponse(response);
           // Default navigation to home
           router.navigate('/(tabs)/home');
       }

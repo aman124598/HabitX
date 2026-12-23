@@ -72,6 +72,9 @@ export default function ResetPasswordScreen() {
           alignItems: 'center',
           backgroundColor: colors.background.primary,
           paddingHorizontal: 20,
+          width: '100%',
+          maxWidth: 480,
+          alignSelf: 'center',
         }}
       >
         <Text
@@ -126,6 +129,9 @@ export default function ResetPasswordScreen() {
           alignItems: 'center',
           backgroundColor: colors.background.primary,
           paddingHorizontal: 20,
+          width: '100%',
+          maxWidth: 480,
+          alignSelf: 'center',
         }}
       >
         <Text
@@ -171,6 +177,9 @@ export default function ResetPasswordScreen() {
           backgroundColor: colors.background.primary,
           paddingHorizontal: 20,
           paddingVertical: 40,
+          width: '100%',
+          maxWidth: 480,
+          alignSelf: 'center',
         }}
       >
         <Text

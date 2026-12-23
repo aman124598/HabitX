@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#101D22',
+    backgroundColor: '#F4F7F5',
   },
   content: {
     alignItems: 'center',
@@ -47,12 +47,12 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 28,
     fontWeight: '800',
-    color: '#FFFFFF',
+    color: '#102820',
     letterSpacing: 4,
     marginBottom: Theme.spacing.xl,
   },
   appNameX: {
-    color: '#70E2C6',
+    color: '#08796B',
   },
   loader: {
     marginTop: Theme.spacing.sm,

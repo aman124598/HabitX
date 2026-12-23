@@ -69,8 +69,8 @@ export default function ResetPasswordScreen({ onBackToLogin, email: propEmail, r
       return;
     }
 
-    if (newPassword.length < 6) {
-      Alert.alert('Error', 'Password must be at least 6 characters long');
+    if (newPassword.length < 8) {
+      Alert.alert('Error', 'Password must be at least 8 characters long');
       return;
     }
 
@@ -93,7 +93,11 @@ export default function ResetPasswordScreen({ onBackToLogin, email: propEmail, r
       setIsReset(true);
       Alert.alert('Success', 'Password reset successfully! You can now login with your new password.');
     } catch (error: any) {
-      Alert.alert('Error', error.errors?.[0]?.message || error.message || 'Failed to reset password');
+      const clerkError = error.errors?.[0];
+      Alert.alert(
+        'Error',
+        clerkError?.longMessage || clerkError?.message || error.message || 'Failed to reset password'
+      );
     } finally {
       setIsLoading(false);
     }
@@ -169,7 +173,7 @@ export default function ResetPasswordScreen({ onBackToLogin, email: propEmail, r
               <View style={styles.header}>
                 <Text style={styles.title}>Create New Password</Text>
                 <Text style={styles.subtitle}>
-                  Enter your new password below. Make sure it's at least 6 characters long.
+                  Enter your new password below. Make sure it's at least 8 characters long.
                 </Text>
               </View>
 
@@ -272,7 +276,7 @@ export default function ResetPasswordScreen({ onBackToLogin, email: propEmail, r
                   disabled={isLoading}
                   activeOpacity={0.8}
                 >
-                  <Ionicons name="arrow-back" size={18} color="#9CA3AF" />
+                  <Ionicons name="arrow-back" size={18} color="#64736D" />
                   <Text style={styles.secondaryButtonText}>Back to Login</Text>
                 </TouchableOpacity>
               </View>
@@ -290,13 +294,16 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-    backgroundColor: '#101D22',
+    backgroundColor: '#F4F7F5',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: 24,
     paddingTop: 60,
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
   },
   scrollContentKeyboard: {
     justifyContent: 'flex-start',
@@ -310,13 +317,21 @@ const styles = StyleSheet.create({
     height: 64,
   },
   card: {
-    backgroundColor: '#192B31',
+    backgroundColor: '#FFFFFF',
     borderRadius: 24,
     padding: 28,
     marginHorizontal: 4,
     borderWidth: 1,
-    borderColor: '#1F1F1F',
+    borderColor: '#E1E9E5',
     alignItems: 'center',
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    shadowColor: '#18352D',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.08,
+    shadowRadius: 24,
+    elevation: 3,
   },
   content: {
     alignItems: 'center',
@@ -326,7 +341,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#23383F',
+    backgroundColor: '#EAF4F0',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
@@ -338,13 +353,13 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 24,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#102820',
     marginBottom: 8,
     textAlign: 'center',
   },
   subtitle: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: '#64736D',
     textAlign: 'center',
     lineHeight: 20,
   },
@@ -357,16 +372,16 @@ const styles = StyleSheet.create({
   inputLabel: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#D1D5DB',
+    color: '#35443F',
     marginBottom: 8,
     marginLeft: 4,
   },
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#23383F',
+    backgroundColor: '#F7FAF8',
     borderWidth: 2,
-    borderColor: '#2A2A2A',
+    borderColor: '#E1E9E5',
     borderRadius: 16,
     paddingHorizontal: 4,
   },
@@ -383,7 +398,7 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     fontSize: 16,
-    color: '#FFFFFF',
+    color: '#102820',
     paddingVertical: 14,
   },
   eyeButton: {
@@ -425,14 +440,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: '#2A2A2A',
-    backgroundColor: '#23383F',
+    borderColor: '#E1E9E5',
+    backgroundColor: '#F7FAF8',
     gap: 8,
   },
   secondaryButtonText: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#9CA3AF',
+    color: '#52625C',
   },
   disabledButton: {
     opacity: 0.6,
@@ -449,7 +464,7 @@ const styles = StyleSheet.create({
   },
   successMessage: {
     fontSize: 14,
-    color: '#9CA3AF',
+    color: '#64736D',
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 24,

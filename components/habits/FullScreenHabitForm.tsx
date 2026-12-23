@@ -46,11 +46,16 @@ const styles = StyleSheet.create({
   },
   overlay: {
     flex: 1,
-    justifyContent: 'flex-end',
+    justifyContent: Platform.OS === 'web' ? 'center' : 'flex-end',
+    paddingHorizontal: Platform.OS === 'web' ? 24 : 0,
   },
   card: {
     width: '100%',
-    maxWidth: 600, alignSelf: 'center', height: '85%', // Bottom sheet style instead of floating card
+    maxWidth: 600,
+    alignSelf: 'center',
+    height: Platform.OS === 'web' ? 680 : '85%',
+    maxHeight: '90%',
+    borderRadius: Platform.OS === 'web' ? Theme.borderRadius.xxl : 0,
     borderTopLeftRadius: Theme.borderRadius.xxl,
     borderTopRightRadius: Theme.borderRadius.xxl,
     overflow: 'hidden',

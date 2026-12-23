@@ -7,6 +7,7 @@ import { Habit } from '../../lib/habitsApi';
 import { getCategoryColor, getCategoryIcon, getFrequencyDisplay } from '../../lib/habitUtils';
 import { checked, due, dateLabel } from '../../lib/routine';
 import { useTheme } from '../../lib/themeContext';
+import { getErrorMessage } from '../../lib/errorMessage';
 
 export default function HabitCard({ habit: h, day, onEdit }: { habit: Habit; day: string; onEdit: () => void }) {
   const { colors: c, isDark } = useTheme();
@@ -25,7 +26,15 @@ export default function HabitCard({ habit: h, day, onEdit }: { habit: Habit; day
 
   async function submit() {
     try { await addNote(h.id, text.trim()); type(''); }
-    catch (e) { Alert.alert('Could not save note', (e as Error).message); }
+    catch (e) { Alert.alert('Could not save note', getErrorMessage(e, 'Please try again.')); }
+  }
+
+  async function runTimerAction(action: () => Promise<void>, title: string) {
+    try {
+      await action();
+    } catch (error) {
+      Alert.alert(title, getErrorMessage(error, 'Please try again.'));
+    }
   }
 
   return <View style={[s.card, { backgroundColor: c.card.background, borderColor: done ? accent : c.border.light }]}>
@@ -40,8 +49,8 @@ export default function HabitCard({ habit: h, day, onEdit }: { habit: Habit; day
         </View>
       </Pressable>
       {available && !done && <Pressable accessibilityLabel={timer.isRunning ? 'Pause timer' : 'Start timer'}
-        onPress={timer.isRunning ? timer.stop : timer.start}
-        onLongPress={() => Alert.alert('Reset today’s timer?', h.name, [{ text: 'Cancel' }, { text: 'Reset', onPress: timer.reset }])}
+        onPress={() => { void runTimerAction(timer.isRunning ? timer.stop : timer.start, `Could not ${timer.isRunning ? 'stop' : 'start'} timer`); }}
+        onLongPress={() => Alert.alert('Reset today’s timer?', h.name, [{ text: 'Cancel' }, { text: 'Reset', onPress: () => { void runTimerAction(timer.reset, 'Could not reset timer'); } }])}
         style={s.icon}>
         <Ionicons name={timer.isRunning ? 'pause' : 'timer-outline'} color={timer.isRunning ? accent : c.text.secondary} size={22} />
       </Pressable>}
