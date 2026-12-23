@@ -41,6 +41,11 @@ ios/build/
 .expo-local/
 metro-cache/
 
+# Generated web and backend output. EAS builds the native bundle from source.
+dist/
+backend/dist/
+web-dashboard/dist/
+
 # Coverage, reports, and temporary files
 coverage/
 reports/
