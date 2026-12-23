@@ -66,15 +66,25 @@ export default function ForgotPasswordScreen({ onBackToLogin, onSwitchToResetPas
     try {
       setIsLoading(true);
       if (!isLoaded) return;
-      // Clerk: request a password reset email code
-      await signIn!.create({
-        strategy: 'reset_password_email_code',
-        identifier: email.trim(),
-      });
+      // Create the sign-in attempt first, then explicitly prepare the reset
+      // factor. Clerk rejects combining these into one call in the current flow.
+      await signIn!.create({ identifier: email.trim() });
+      const resetFactor = signIn!.supportedFirstFactors?.find(
+        (factor: any) => factor.strategy === 'reset_password_email_code'
+      ) as { strategy: 'reset_password_email_code'; emailAddressId: string } | undefined;
+      if (!resetFactor?.emailAddressId) {
+        throw new Error('Password reset by email is not enabled for this account.');
+      }
+      await signIn!.prepareFirstFactor(resetFactor);
       setIsEmailSent(true);
       Alert.alert('Email Sent!', 'A password reset code has been sent to your email. Enter it in the next step.');
     } catch (error: any) {
-      Alert.alert('Error', error.errors?.[0]?.message || error.message || 'Failed to send reset email');
+      const clerkError = error.errors?.[0];
+      Alert.alert(
+        'Could not send reset code',
+        clerkError?.longMessage || clerkError?.message || error.message ||
+          'Check that this email belongs to an account with password sign-in enabled.'
+      );
     } finally {
       setIsLoading(false);
     }
