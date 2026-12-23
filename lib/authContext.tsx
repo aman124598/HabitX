@@ -6,6 +6,7 @@
  * - Keeps a local `User` in state (fetched from MongoDB via /auth/me).
  * - Exposes helpers the UI still needs: updateProfile, forgotPassword, etc.
  */
+import { useLayoutEffect } from "react";
 import React, {
   createContext,
   useContext,
@@ -102,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
 
   // Register the Clerk token getter so API services can use it globally.
-  useEffect(() => {
+  useLayoutEffect(() => {
     registerClerkTokenGetter(() => getToken());
   }, [getToken]);
 

@@ -21,7 +21,7 @@ export default function LoadingScreen() {
         {/* Loading Indicator */}
         <ActivityIndicator 
           size="small" 
-          color="#DC2626" 
+          color="#08796B"
           style={styles.loader}
         />
       </View>
@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#101D22',
   },
   content: {
     alignItems: 'center',
@@ -52,7 +52,7 @@ const styles = StyleSheet.create({
     marginBottom: Theme.spacing.xl,
   },
   appNameX: {
-    color: '#DC2626',
+    color: '#70E2C6',
   },
   loader: {
     marginTop: Theme.spacing.sm,

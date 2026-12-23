@@ -158,7 +158,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
 
   if (pendingVerification) {
     return (
-      <View style={[styles.container, { backgroundColor: '#0A0A0A', justifyContent: 'center', padding: 24 }]}>
+      <View style={[styles.container, { backgroundColor: '#101D22', justifyContent: 'center', padding: 24 }]}>
         <View style={styles.card}>
           <Text style={styles.title}>Verify Email</Text>
           <Text style={styles.subtitle}>Enter the code sent to {email}</Text>
@@ -242,7 +242,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
                   <Ionicons 
                     name="person" 
                     size={18} 
-                    color={focusedInput === 'username' ? '#DC2626' : '#6B7280'} 
+                    color={focusedInput === 'username' ? '#08796B' : '#6B7280'}
                   />
                 </View>
                 <TextInput
@@ -268,7 +268,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
                   <Ionicons 
                     name="mail" 
                     size={18} 
-                    color={focusedInput === 'email' ? '#DC2626' : '#6B7280'} 
+                    color={focusedInput === 'email' ? '#08796B' : '#6B7280'}
                   />
                 </View>
                 <TextInput
@@ -295,7 +295,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
                   <Ionicons 
                     name="lock-closed" 
                     size={18} 
-                    color={focusedInput === 'password' ? '#DC2626' : '#6B7280'} 
+                    color={focusedInput === 'password' ? '#08796B' : '#6B7280'}
                   />
                 </View>
                 <TextInput
@@ -330,7 +330,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
                   <Ionicons 
                     name="shield-checkmark" 
                     size={18} 
-                    color={focusedInput === 'confirmPassword' ? '#DC2626' : '#6B7280'} 
+                    color={focusedInput === 'confirmPassword' ? '#08796B' : '#6B7280'}
                   />
                 </View>
                 <TextInput
@@ -392,7 +392,7 @@ export default function RegisterScreen({ onSwitchToLogin, onEmailVerificationNee
                 activeOpacity={0.7}
               >
                 <Text style={styles.linkText}>Sign In</Text>
-                <Ionicons name="arrow-forward" size={14} color="#DC2626" />
+                <Ionicons name="arrow-forward" size={14} color="#08796B" />
               </TouchableOpacity>
             </View>
           </View>
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#101D22',
   },
   scrollContent: {
     flexGrow: 1,
@@ -435,10 +435,10 @@ const styles = StyleSheet.create({
     letterSpacing: 4,
   },
   brandX: {
-    color: '#DC2626',
+    color: '#70E2C6',
   },
   card: {
-    backgroundColor: '#141414',
+    backgroundColor: '#192B31',
     borderRadius: 24,
     padding: 24,
     marginHorizontal: 4,
@@ -478,15 +478,15 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     borderWidth: 2,
     borderColor: '#2A2A2A',
     borderRadius: 14,
     paddingHorizontal: 4,
   },
   inputWrapperFocused: {
-    borderColor: '#DC2626',
-    backgroundColor: 'rgba(220, 38, 38, 0.05)',
+    borderColor: '#08796B',
+    backgroundColor: 'rgba(8, 121, 107, 0.05)',
   },
   inputIconContainer: {
     width: 40,
@@ -511,7 +511,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#DC2626',
+    backgroundColor: '#08796B',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -592,6 +592,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#DC2626',
+    color: '#70E2C6',
   },
 });

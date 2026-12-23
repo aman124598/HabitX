@@ -36,12 +36,7 @@ export const userGamificationService = {
       return gamification;
     } catch (error) {
       console.error('Get user gamification error:', error);
-      // Return cached data if available
-      const cached = gamificationService.getCachedUserGamification();
-      if (cached) {
-        return cached;
-      }
-      return { totalXP: 0, level: 1 };
+      throw error;
     }
   },
 

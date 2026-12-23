@@ -1,8 +1,6 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import authService from './auth';
 import { getApiUrl } from './config';
 
-const HABITS_CACHE_KEY = '@habitx_habits_cache';
 export type Frequency = 'daily' | 'weekly' | 'custom';
 export type Category = 'Health' | 'Work' | 'Learning' | 'Lifestyle';
 
@@ -21,6 +19,8 @@ export interface Habit {
   category: Category;
   startDate: string;
   streak: number;
+  completionDates?: string[];
+  notes?: { text: string; createdAt: string }[];
   lastCompletedOn?: string;
   createdAt: string;
   updatedAt: string;
@@ -46,112 +46,22 @@ export interface HabitResponse {
 }
 
 class HabitsService {
-  private async _getCachedHabits(): Promise<Habit[]> {
-    try {
-      const cached = await AsyncStorage.getItem(HABITS_CACHE_KEY);
-      return cached ? JSON.parse(cached) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  private async _setCachedHabits(habits: Habit[]): Promise<void> {
-    try {
-      await AsyncStorage.setItem(HABITS_CACHE_KEY, JSON.stringify(habits));
-    } catch (error) {
-      console.error('Error caching habits:', error);
-    }
-  }
-
-  async getHabits(forceRefresh = false): Promise<Habit[]> {
-    // If not forcing refresh, return cached data first for instant UI
-    if (!forceRefresh) {
-      const cached = await this._getCachedHabits();
-      if (cached.length > 0) {
-        // Fetch in background to update cache
-        this.syncHabits().catch(() => {});
-        return cached;
-      }
-    }
-
-    return this.syncHabits();
-  }
-
-  /**
-   * Fetches habits from server and updates local cache
-   */
-  async syncHabits(): Promise<Habit[]> {
-    try {
-      const response = await authService.makeAuthenticatedRequest(getApiUrl('/habits'));
-      
-      if (!response.ok) {
-        throw new Error('Failed to fetch habits');
-      }
-
-      const data: HabitResponse = await response.json();
-      const habits = Array.isArray(data.data) ? data.data : [];
-      
-      // Update local cache
-      await this._setCachedHabits(habits);
-      
-      return habits;
-    } catch (error) {
-      console.error('Sync habits error:', error);
-      // If sync fails, try to return whatever we have in cache
-      return this._getCachedHabits();
-    }
+  async getHabits(): Promise<Habit[]> {
+    const response = await authService.makeAuthenticatedRequest(getApiUrl('/habits'));
+    if (!response.ok) throw new Error('Failed to fetch habits');
+    const result = await response.json();
+    if (!Array.isArray(result.data)) throw new Error('Invalid habit list');
+    return result.data;
   }
 
   async createHabit(habitData: CreateHabitData): Promise<Habit> {
-    try {
-      console.log('🚀 Creating habit with data:', habitData);
-      
-      const response = await authService.makeAuthenticatedRequest(getApiUrl('/habits'), {
-        method: 'POST',
-        body: JSON.stringify(habitData),
-      });
-
-      console.log('📊 Create habit response:', {
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok,
-        headers: Object.fromEntries(response.headers.entries())
-      });
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ Create habit failed:', {
-          status: response.status,
-          statusText: response.statusText,
-          error: errorText
-        });
-        
-        try {
-          const errorData = JSON.parse(errorText);
-          throw new Error(errorData.message || errorData.error || 'Failed to create habit');
-        } catch {
-          throw new Error(`HTTP ${response.status}: ${errorText || 'Failed to create habit'}`);
-        }
-      }
-
-      const responseText = await response.text();
-      try {
-        const data: HabitResponse = JSON.parse(responseText);
-        const newHabit = data.data as Habit;
-        
-        // Update cache instantly
-        const current = await this._getCachedHabits();
-        await this._setCachedHabits([newHabit, ...current]);
-        
-        return newHabit;
-      } catch (parseError) {
-        console.error('❌ JSON parse error:', parseError);
-        throw new Error('Invalid response format from server');
-      }
-    } catch (error) {
-      console.error('❌ Create habit error:', error);
-      throw error;
-    }
+    const response = await authService.makeAuthenticatedRequest(getApiUrl('/habits'), {
+      method: 'POST',
+      body: JSON.stringify(habitData),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Could not create habit');
+    return result.data;
   }
 
   async updateHabit(id: string, habitData: Partial<CreateHabitData>): Promise<Habit> {
@@ -168,11 +78,7 @@ class HabitsService {
 
       const data: HabitResponse = await response.json();
       const updatedHabit = data.data as Habit;
-      
-      // Update cache
-      const current = await this._getCachedHabits();
-      await this._setCachedHabits(current.map(h => h.id === id ? updatedHabit : h));
-      
+
       return updatedHabit;
     } catch (error) {
       console.error('Update habit error:', error);
@@ -191,9 +97,6 @@ class HabitsService {
         throw new Error(errorData.message || 'Failed to delete habit');
       }
 
-      // Update cache
-      const current = await this._getCachedHabits();
-      await this._setCachedHabits(current.filter(h => h.id !== id));
     } catch (error) {
       console.error('Delete habit error:', error);
       throw error;
@@ -201,57 +104,13 @@ class HabitsService {
   }
 
   async toggleHabitCompletion(id: string): Promise<{ habit: Habit; xp?: { earned: number; total: number; level: number } }> {
-    try {
-      console.log('🔄 Toggling habit completion for ID:', id);
-      
-      const response = await authService.makeAuthenticatedRequest(getApiUrl(`/habits/${id}/toggle`), {
-        method: 'POST',
-      });
-
-      console.log('📊 Toggle response status:', {
-        status: response.status,
-        statusText: response.statusText,
-        ok: response.ok,
-        headers: Object.fromEntries(response.headers.entries())
-      });
-
-      if (!response.ok) {
-        let errorData;
-        let errorText = '';
-        try {
-          errorText = await response.text();
-          console.error('❌ Raw error response:', errorText);
-          errorData = JSON.parse(errorText);
-        } catch (parseError) {
-          console.error('❌ Failed to parse error response:', parseError);
-          throw new Error(`Request failed with status ${response.status}: ${errorText}`);
-        }
-        throw new Error(errorData.message || `Failed to toggle habit completion (Status: ${response.status})`);
-      }
-
-      const responseText = await response.text();
-      console.log('📝 Raw toggle response:', responseText);
-      
-      try {
-        const data = JSON.parse(responseText);
-        const updatedHabit = data.data as Habit;
-
-        // Update cache
-        const current = await this._getCachedHabits();
-        await this._setCachedHabits(current.map(h => h.id === id ? updatedHabit : h));
-
-        return {
-          habit: updatedHabit,
-          xp: data.xp,
-        };
-      } catch (parseError) {
-        console.error('❌ JSON parse error for toggle response:', parseError);
-        throw new Error('Invalid response format from server');
-      }
-    } catch (error) {
-      console.error('❌ Toggle habit completion error:', error);
-      throw error;
-    }
+    const response = await authService.makeAuthenticatedRequest(getApiUrl('/habits/' + id + '/toggle'), {
+      method: 'POST',
+      body: JSON.stringify({ timezoneOffset: new Date().getTimezoneOffset() }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.message || 'Could not change completion');
+    return { habit: result.data, xp: result.xp };
   }
 
   async clearAllHabits(): Promise<void> {
@@ -265,8 +124,6 @@ class HabitsService {
         throw new Error(errorData.message || 'Failed to clear all habits');
       }
       
-      // Clear cache
-      await AsyncStorage.removeItem(HABITS_CACHE_KEY);
     } catch (error) {
       console.error('Clear all habits error:', error);
       throw error;
@@ -329,9 +186,9 @@ class HabitsService {
     }
   }
 
-  async importHabits(items: any[]): Promise<Habit[]> {
+  async importHabits(items: Habit[], replace = false): Promise<Habit[]> {
     try {
-      const response = await authService.makeAuthenticatedRequest(getApiUrl('/habits/import'), {
+      const response = await authService.makeAuthenticatedRequest(getApiUrl(replace ? '/habits/restore' : '/habits/import'), {
         method: 'POST',
         body: JSON.stringify({ items }),
       });
@@ -341,10 +198,7 @@ class HabitsService {
       }
       const data: HabitResponse = await response.json();
       const habits = data.data as Habit[];
-      
-      // Update cache
-      await this._setCachedHabits(habits);
-      
+
       return habits;
     } catch (error) {
       console.error('Import habits error:', error);

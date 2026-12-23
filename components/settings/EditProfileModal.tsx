@@ -18,7 +18,7 @@ import { ThemedText } from '../Themed';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
 
-const AVATAR_STORAGE_KEY = '@habit_user_avatar';
+
 
 interface EditProfileModalProps {
     visible: boolean;
@@ -27,6 +27,7 @@ interface EditProfileModalProps {
 
 export default function EditProfileModal({ visible, onClose }: EditProfileModalProps) {
     const { user, updateProfile } = useAuth();
+    const AVATAR_STORAGE_KEY = '@habit_user_avatar:' + user?.id;
     const { colors, isDark } = useTheme();
     const [username, setUsername] = useState(user?.username || '');
     const [avatarUri, setAvatarUri] = useState<string | null>(null);

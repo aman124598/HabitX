@@ -1,158 +1,129 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Alert } from 'react-native';
-import habitsService, { Habit, CreateHabitData } from '../lib/habitsApi';
-import { notificationService } from '../lib/notificationService';
-import { useAuth } from '../lib/authContext';
+import { stopTimer } from '../lib/timerStorage';
+import React, { createContext, useContext, useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import api, { Habit, CreateHabitData } from '../lib/habitsApi';
+import { useXP } from './useXP';
 import { getToday } from '../lib/dateHelper';
 
-export function useHabits() {
+function useStore(account: string) {
+  const key = '@habitx_habits_cache:' + account;
   const [habits, setHabits] = useState<Habit[]>([]);
   const [loading, setLoading] = useState(true);
-  const { isAuthenticated } = useAuth();
+  const [offline, setOffline] = useState(false);
+  const [today, setToday] = useState(getToday);
+  const xp = useXP();
+  const version = useRef(0);
+  const busy = useRef(new Set<string>());
+  const [pending, setPending] = useState<string[]>([]);
+  const resync = useRef(false);
+  const ready = useRef(false);
 
   const refresh = useCallback(async () => {
-    if (!isAuthenticated) {
-      setHabits([]);
-      setLoading(false);
-      return;
-    }
-
+    if (busy.current.size) { resync.current = true; return; }
+    const request = ++version.current;
+    setLoading(true);
     try {
-      setLoading(true);
-      const list = await habitsService.getHabits();
-      setHabits(list);
-    } catch (error) {
-      console.error('Failed to refresh habits:', error);
+      if (!ready.current) {
+        const cached = await AsyncStorage.getItem(key).catch(() => null);
+        if (cached && request === version.current) {
+          try {
+            const list = JSON.parse(cached);
+            if (Array.isArray(list)) setHabits(list);
+          } catch { /* Replace corrupt data on sync. */ }
+        }
+      }
+      const list = await api.getHabits();
+      if (request === version.current) {
+        ready.current = true;
+        setHabits(list);
+        setOffline(false);
+      }
+    } catch {
+      if (request === version.current) setOffline(true);
     } finally {
-      setLoading(false);
+      if (request === version.current) setLoading(false);
     }
-  }, [isAuthenticated]);
+  }, [key]);
+
+  useEffect(() => {
+    if (ready.current) AsyncStorage.setItem(key, JSON.stringify(habits)).catch(console.warn);
+  }, [habits, key]);
 
   useEffect(() => {
     refresh();
+    const tick = () => setToday(getToday());
+    const clock = setInterval(tick, 30000);
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') { tick(); refresh(); }
+    });
+    return () => { clearInterval(clock); subscription.remove(); version.current++; };
   }, [refresh]);
 
-  const addHabit = useCallback(async (habitData: CreateHabitData) => {
-    try {
-      // Defensive validation before sending to API
-      if (!habitData.startDate) {
-        throw new Error('Validation: startDate is required');
-      }
-      if (!habitData.category) {
-        throw new Error('Validation: category is required');
-      }
-
-      const habit = await habitsService.createHabit(habitData);
-      setHabits(prev => [...prev, habit]);
-      
-      return habit;
-    } catch (error: any) {
-      console.error('Failed to add habit:', error);
-      throw error;
+  async function change(id: string, action: () => Promise<void>) {
+    if (busy.current.has(id) || busy.current.has('*') || (id === '*' && busy.current.size)) {
+      throw new Error('Another change is still saving. Try again in a moment.');
     }
-  }, []);
-
-  // Track habits being toggled to prevent race conditions
-  const [togglingHabits, setTogglingHabits] = useState<Set<string>>(new Set());
-
-  const toggleHabit = useCallback(async (id: string) => {
-    // Prevent multiple simultaneous toggles for the same habit
-    if (togglingHabits.has(id)) {
-      console.log('Toggle already in progress for habit:', id);
-      return;
-    }
-
+    if (!ready.current || loading || offline) resync.current = true;
+    version.current++;
+    setLoading(false);
+    busy.current.add(id);
+    setPending([...busy.current]);
     try {
-      const oldHabit = habits.find(h => h.id === id);
-      if (!oldHabit) {
-        console.error('Habit not found in state:', id);
-        return;
-      }
-      
-      // Mark habit as being toggled
-      setTogglingHabits(prev => new Set(prev).add(id));
-      
-      // Get consistent date format
-      const today = getToday();
-      const isCurrentlyCompleted = oldHabit.lastCompletedOn === today;
-      
-      console.log('Toggling habit:', { id, name: oldHabit.name, isCurrentlyCompleted, today, lastCompletedOn: oldHabit.lastCompletedOn });
-
-      // Make API call WITHOUT optimistic update first
-      const response = await habitsService.toggleHabitCompletion(id);
-      const updatedHabit = response.habit;
-      const xpData = response.xp;
-      console.log('Server response for toggle:', { id, updatedHabit, xpData });
-      
-      // Only update state after successful API response
-      setHabits(prev => prev.map(h => h.id === id ? updatedHabit : h));
-      
-      // Check if habit was just completed (not uncompleted)
-      const todayStr = getToday();
-      const wasCompleted = oldHabit?.lastCompletedOn === todayStr;
-      const isNowCompleted = updatedHabit.lastCompletedOn === todayStr;
-      
-      console.log('Completion status check:', { wasCompleted, isNowCompleted, todayStr });
-      
-      if (!wasCompleted && isNowCompleted) {
-        // Refresh habits list silently
-        const updatedHabits = await habitsService.getHabits();
-        setHabits(updatedHabits);
-      }
-    } catch (error: any) {
-      console.error('Failed to toggle habit:', error);
-      console.error('Error details:', error.response?.data || error.message);
-      
-      // Refresh from server to get correct state
-      refresh();
+      await action();
+      ready.current = true;
     } finally {
-      // Always remove from toggling set
-      setTogglingHabits(prev => {
-        const newSet = new Set(prev);
-        newSet.delete(id);
-        return newSet;
-      });
+      busy.current.delete(id);
+      setPending([...busy.current]);
+      if (!busy.current.size && resync.current) { resync.current = false; refresh(); }
     }
-  }, [habits, refresh, togglingHabits]);
+  }
 
-  const confirmDelete = useCallback((id: string) => {
-    Alert.alert('Delete Habit', 'Are you sure you want to delete this habit?', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Delete', 
-        style: 'destructive', 
-        onPress: async () => {
-          try {
-            await habitsService.deleteHabit(id);
-            setHabits(prev => prev.filter(h => h.id !== id));
-          } catch (error: any) {
-            console.error('Failed to delete habit:', error);
-          }
-        }
-      },
-    ]);
-  }, []);
+  function replace(item: Habit) {
+    setHabits(list => list.map(h => h.id === item.id ? item : h));
+  }
 
-  const updateHabit = useCallback(async (id: string, data: Partial<CreateHabitData>) => {
-    try {
-      const updatedHabit = await habitsService.updateHabit(id, data);
-      setHabits(prev => prev.map(h => h.id === id ? updatedHabit : h));
-      return updatedHabit;
-    } catch (error: any) {
-      console.error('Failed to update habit:', error);
-      throw error;
-    }
-  }, []);
+  const addHabit = (data: CreateHabitData) => change('*', async () => {
+    const item = await api.createHabit(data);
+    setHabits(list => [item, ...list]);
+  });
+  const updateHabit = (id: string, data: CreateHabitData) =>
+    change(id, async () => replace(await api.updateHabit(id, data)));
+  const addNote = (id: string, text: string) =>
+    change(id, async () => replace(await api.addNote(id, text)));
+  const toggleHabit = (id: string) => change(id, async () => {
+    const result = await api.toggleHabitCompletion(id);
+    if (result.habit.lastCompletedOn === getToday()) await stopTimer(id).catch(console.warn);
+    replace(result.habit);
+    if (result.xp) xp.handleXPGain(result.xp.earned, result.xp.total);
+  }).catch(error => { Alert.alert('Check-in failed', error.message); refresh(); });
+  const confirmDelete = (id: string) => Alert.alert('Delete habit?', 'This removes its history and notes.', [
+    { text: 'Cancel', style: 'cancel' },
+    { text: 'Delete', style: 'destructive', onPress: () => change(id, async () => {
+      await api.deleteHabit(id);
+      await stopTimer(id).catch(console.warn);
+      setHabits(list => list.filter(h => h.id !== id));
+    }).catch(error => Alert.alert('Delete failed', error.message)) },
+  ]);
+  const restore = (items: Habit[]) => change('*', async () => {
+    const restored = await api.importHabits(items, true);
+    setHabits(restored);
+    setOffline(false);
+  });
+  const clearAllHabits = () => change('*', async () => {
+    await api.clearAllHabits();
+    setHabits([]);
+  });
+  return { habits, restore, today, xp, pending, loading, offline, refresh, addHabit, addNote,
+    toggleHabit, confirmDelete, updateHabit, clearAllHabits };
+}
 
-  const clearAllHabits = useCallback(async () => {
-    try {
-      await habitsService.clearAllHabits();
-      setHabits([]);
-    } catch (error: any) {
-      console.error('Failed to clear all habits:', error);
-      throw error;
-    }
-  }, []);
-
-  return { habits, loading, refresh, addHabit, toggleHabit, confirmDelete, updateHabit, clearAllHabits };
+const Context = createContext<ReturnType<typeof useStore> | null>(null);
+export function HabitsProvider({ account, children }: { account: string; children: React.ReactNode }) {
+  return React.createElement(Context.Provider, { value: useStore(account) }, children);
+}
+export function useHabits() {
+  const state = useContext(Context);
+  if (!state) throw new Error('HabitsProvider is missing');
+  return state;
 }

@@ -108,6 +108,8 @@ router.route('/bulk/toggle')
 router.route('/clear')
   .delete(authenticateToken, clearAllHabits);
 
+router.get('/export', authenticateToken, exportHabits);
+
 router.route('/:id')
   .get(authenticateToken, getHabit)
   .put(authenticateToken, updateHabitValidation, validate, updateHabit)
@@ -140,8 +142,9 @@ router.route('/:id/reminders')
   .post(authenticateToken, setHabitReminders);
 
 // Export/Import
-router.route('/export')
-  .get(authenticateToken, exportHabits);
+
+
+router.post('/restore', authenticateToken, importHabits);
 
 router.route('/import')
   .post(authenticateToken, importHabits);

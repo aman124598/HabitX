@@ -1,3 +1,4 @@
+import { useHabits } from '../hooks/useHabits';
 import React, { useState, useEffect, useRef } from 'react';
 import {
     View,
@@ -35,6 +36,7 @@ function todayStr(): string {
 }
 
 export default function TimerPill() {
+    const { habits } = useHabits();
     const { colors, isDark } = useTheme();
     const [runningHabitId, setRunningHabitId] = useState<string | null>(null);
     const [elapsed, setElapsed] = useState(0);
@@ -54,7 +56,7 @@ export default function TimerPill() {
             try {
                 const raw = await AsyncStorage.getItem(RUNNING_KEY);
                 const running: Record<string, number> = raw ? JSON.parse(raw) : {};
-                const ids = Object.keys(running);
+                const ids = Object.keys(running).filter(id => habits.some(h => h.id === id));
 
                 if (ids.length > 0) {
                     const id = ids[0];
@@ -91,7 +93,7 @@ export default function TimerPill() {
         }, 1000);
 
         return () => clearInterval(interval);
-    }, [runningHabitId]);
+    }, [runningHabitId, habits]);
 
     // Animate in/out
     useEffect(() => {

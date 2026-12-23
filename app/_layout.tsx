@@ -10,7 +10,6 @@ import AuthScreen from "../components/auth/AuthScreen";
 import LoadingScreen from "../components/auth/LoadingScreen";
 import TutorialScreen from "../components/onboarding/TutorialScreen";
 import { NotificationHandler } from "../components/NotificationHandler";
-import { useNotifications } from "../hooks/useNotifications";
 import { ClerkProvider, ClerkLoaded, useAuth } from '@clerk/clerk-expo';
 import * as SecureStore from 'expo-secure-store';
 
@@ -46,7 +45,6 @@ function RootLayoutNav() {
   const { colors, isDark } = useTheme();
   const { hasSeenTutorial, setHasSeenTutorial, isLoading: tutorialLoading } = useTutorial();
 
-  useNotifications();
 
   if (!isLoaded || tutorialLoading) {
     return <LoadingScreen />;
@@ -64,7 +62,7 @@ function RootLayoutNav() {
 
   return (
     <NotificationHandler>
-      <StatusBar style={isDark ? "light" : "dark"} backgroundColor={colors.brand.primary} />
+      <StatusBar style={isDark ? "light" : "dark"} backgroundColor={colors.background.primary} />
       <Stack
         screenOptions={{
           headerStyle: { backgroundColor: colors.brand.primary },
@@ -78,10 +76,7 @@ function RootLayoutNav() {
       >
         <Stack.Screen name="index" options={{ headerShown: false }} />
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="habit"
-          options={{ headerShown: true, title: "Habit Details", presentation: "modal" }}
-        />
+
       </Stack>
     </NotificationHandler>
   );

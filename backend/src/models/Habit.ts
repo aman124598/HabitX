@@ -1,3 +1,4 @@
+import { toggleDay } from '../utils/checkins';
 import { getFirestore, Collections, generateId, timestampToDate, dateToTimestamp } from '../config/firestore';
 
 // Types
@@ -25,6 +26,8 @@ export interface IHabit {
   category: Category;
   startDate: string;
   streak: number;
+  completionDates?: string[];
+  rewardedOn?: string;
   lastCompletedOn?: string | null;
   xp?: number;
   badges?: string[];
@@ -53,6 +56,8 @@ interface HabitDocument {
   category: Category;
   startDate: string;
   streak: number;
+  completionDates?: string[];
+  rewardedOn?: string;
   lastCompletedOn?: string | null;
   xp?: number;
   badges?: string[];
@@ -100,6 +105,8 @@ export const HabitRepository = {
       category: data.category,
       startDate: data.startDate,
       streak: data.streak || 0,
+      completionDates: data.completionDates,
+      rewardedOn: data.rewardedOn,
       lastCompletedOn: data.lastCompletedOn,
       xp: data.xp ?? 0,
       badges: data.badges ?? [],
@@ -121,12 +128,15 @@ export const HabitRepository = {
     if (habit.goal !== undefined) doc.goal = habit.goal?.trim();
     if (habit.frequency !== undefined) doc.frequency = habit.frequency;
     if (habit.customFrequency !== undefined) doc.customFrequency = habit.customFrequency;
+    if (habit.notes) doc.notes = habit.notes.map(n => ({ text: n.text, createdAt: dateToTimestamp(n.createdAt)! }));
     if (habit.reminders !== undefined) doc.reminders = habit.reminders;
     if (habit.color !== undefined) doc.color = habit.color;
     if (habit.icon !== undefined) doc.icon = habit.icon;
     if (habit.category !== undefined) doc.category = habit.category;
     if (habit.startDate !== undefined) doc.startDate = habit.startDate;
     if (habit.streak !== undefined) doc.streak = Math.max(0, habit.streak);
+    if (habit.completionDates) doc.completionDates = habit.completionDates;
+    if (habit.rewardedOn) doc.rewardedOn = habit.rewardedOn;
     if (habit.lastCompletedOn !== undefined) doc.lastCompletedOn = habit.lastCompletedOn;
     if (habit.lastBackupAt !== undefined) doc.lastBackupAt = dateToTimestamp(habit.lastBackupAt);
     if (habit.xp !== undefined) doc.xp = habit.xp;
@@ -259,34 +269,7 @@ export const HabitRepository = {
     const habit = await HabitRepository.findById(id);
     if (!habit) return null;
 
-    const isCompleted = habit.lastCompletedOn === date;
-    let newStreak = habit.streak;
-    let newLastCompletedOn = habit.lastCompletedOn;
-
-    if (isCompleted) {
-      // Uncomplete - decrease streak and clear lastCompletedOn
-      newStreak = Math.max(0, habit.streak - 1);
-      newLastCompletedOn = null;
-    } else {
-      // Complete - check if streak continues
-      const yesterday = new Date();
-      yesterday.setDate(yesterday.getDate() - 1);
-      const yesterdayStr = yesterday.toISOString().split('T')[0];
-      
-      if (habit.lastCompletedOn === yesterdayStr) {
-        // Continue streak
-        newStreak = habit.streak + 1;
-      } else if (!habit.lastCompletedOn || habit.lastCompletedOn < yesterdayStr) {
-        // Start new streak
-        newStreak = 1;
-      }
-      newLastCompletedOn = date;
-    }
-
-    return HabitRepository.update(id, {
-      streak: newStreak,
-      lastCompletedOn: newLastCompletedOn,
-    });
+    return HabitRepository.update(id, toggleDay(habit, date));
   },
 
   /**
@@ -319,10 +302,14 @@ export const HabitRepository = {
   /**
    * Bulk create habits (for import)
    */
-  async bulkCreate(habits: Omit<IHabit, 'id' | 'createdAt' | 'updatedAt'>[]): Promise<IHabit[]> {
+  async bulkCreate(habits: Omit<IHabit, 'id' | 'createdAt' | 'updatedAt'>[], replaceUserId?: string): Promise<IHabit[]> {
     const now = new Date();
     const batch = getFirestore().batch();
     const createdHabits: IHabit[] = [];
+    if (replaceUserId) {
+      const previous = await HabitRepository.collection().where('userId', '==', replaceUserId).get();
+      previous.docs.forEach(doc => batch.delete(doc.ref));
+    }
 
     for (const habitData of habits) {
       const id = generateId();
@@ -342,6 +329,9 @@ export const HabitRepository = {
         startDate: habitData.startDate,
         streak: habitData.streak || 0,
         lastCompletedOn: habitData.lastCompletedOn,
+        completionDates: habitData.completionDates,
+        rewardedOn: habitData.rewardedOn,
+        notes: habitData.notes?.map(n => ({ text: n.text, createdAt: dateToTimestamp(n.createdAt)! })),
         createdAt: dateToTimestamp(now)!,
         updatedAt: dateToTimestamp(now)!,
       };

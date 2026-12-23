@@ -1,260 +1,90 @@
-import React from 'react';
-import { View, Pressable, StyleSheet, Alert } from 'react-native';
+import React, { useState } from 'react';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withSpring,
-} from 'react-native-reanimated';
-import { Habit } from '../../lib/habitsApi';
-import { ThemedText } from '../Themed';
-import { useTheme } from '../../lib/themeContext';
-import { getCategoryColor, getCategoryIcon } from '../../lib/habitUtils';
-import { isCompletedToday as checkIsCompletedToday } from '../../lib/dateHelper';
 import { useHabitTimer } from '../../hooks/useHabitTimer';
+import { useHabits } from '../../hooks/useHabits';
+import { Habit } from '../../lib/habitsApi';
+import { getCategoryColor, getCategoryIcon, getFrequencyDisplay } from '../../lib/habitUtils';
+import { checked, due, dateLabel } from '../../lib/routine';
+import { useTheme } from '../../lib/themeContext';
 
-export type HabitCardProps = {
-  habit: Habit;
-  onToggle: (id: string) => void;
-  onDelete: (id: string) => void;
-  disabled?: boolean;
-};
+export default function HabitCard({ habit: h, day, onEdit }: { habit: Habit; day: string; onEdit: () => void }) {
+  const { colors: c, isDark } = useTheme();
+  const { today, pending, toggleHabit, confirmDelete, addNote } = useHabits();
+  const timer = useHabitTimer(h.id);
+  const [open, expand] = useState(false);
+  const [text, type] = useState('');
+  const done = checked(h, day);
+  const busy = pending.includes(h.id) || pending.includes('*');
+  const live = today === day;
+  const available = live && due(h, day);
+  const accent = isDark ? '#70E2C6' : c.brand.primary;
+  const color = getCategoryColor(h.category);
+  const muted = { color: c.text.secondary, fontSize: 13 };
+  const ink = { color: c.text.primary };
 
-function isCompletedToday(habit: Habit): boolean {
-  return checkIsCompletedToday(habit.lastCompletedOn);
+  async function submit() {
+    try { await addNote(h.id, text.trim()); type(''); }
+    catch (e) { Alert.alert('Could not save note', (e as Error).message); }
+  }
+
+  return <View style={[s.card, { backgroundColor: c.card.background, borderColor: done ? accent : c.border.light }]}>
+    <View style={s.row}>
+      <Pressable accessibilityState={{ expanded: open }} onPress={() => expand(!open)} style={[s.row, { flex: 1 }]}>
+        <View style={[s.icon, { backgroundColor: color + '20' }]}>
+          <Ionicons name={getCategoryIcon(h.category) as keyof typeof Ionicons.glyphMap} size={21} color={color} />
+        </View>
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text style={[s.name, ink]}>{h.name}</Text>
+          <Text style={muted}>{h.goal || h.category} · {getFrequencyDisplay(h.frequency, h.customFrequency)}</Text>
+        </View>
+      </Pressable>
+      {available && !done && <Pressable accessibilityLabel={timer.isRunning ? 'Pause timer' : 'Start timer'}
+        onPress={timer.isRunning ? timer.stop : timer.start}
+        onLongPress={() => Alert.alert('Reset today’s timer?', h.name, [{ text: 'Cancel' }, { text: 'Reset', onPress: timer.reset }])}
+        style={s.icon}>
+        <Ionicons name={timer.isRunning ? 'pause' : 'timer-outline'} color={timer.isRunning ? accent : c.text.secondary} size={22} />
+      </Pressable>}
+      <Pressable accessibilityRole="checkbox" accessibilityLabel={h.name} accessibilityState={{ checked: done, disabled: !available || busy }}
+        disabled={!available || busy} onPress={() => toggleHabit(h.id)} style={s.icon}>
+        <Ionicons name={busy ? 'ellipsis-horizontal' : done ? 'checkmark-circle' : 'ellipse-outline'}
+          size={32} color={done ? accent : c.text.tertiary} />
+      </Pressable>
+    </View>
+    <Pressable style={s.row} onPress={() => expand(!open)}>
+      <Text style={[muted, { flex: 1 }]}>{live ? (available ? h.streak + (h.frequency === 'daily' ? ' day streak' : ' in a row') : 'Not scheduled today') : done ? 'Completed' : 'Missed'}
+        {live && timer.elapsed > 0 ? '   ·   ' + timer.display : ''}</Text>
+      <Text style={muted}>{open ? 'Close' : 'Details'}</Text>
+      <Ionicons name={open ? 'chevron-up' : 'chevron-down'} color={c.text.secondary} />
+    </Pressable>
+    {open && <>
+      <Text style={muted}>{h.category} · Started {dateLabel(h.startDate, { month: 'short', day: 'numeric', year: 'numeric' })}</Text>
+      {!!h.description && <Text style={ink}>{h.description}</Text>}
+      <Text style={[s.name, ink]}>Journal</Text>
+      {live && <View style={s.row}>
+        <TextInput multiline maxLength={500} editable={!busy} placeholder="What helped today?" placeholderTextColor={c.text.secondary}
+          style={[s.input, ink, { backgroundColor: c.background.tertiary }]} value={text} onChangeText={type} />
+        <Pressable accessibilityLabel="Save note" disabled={!text.trim() || busy} onPress={submit} style={s.icon}>
+          <Ionicons name="arrow-up-circle" size={32} color={text.trim() ? accent : c.text.tertiary} />
+        </Pressable>
+      </View>}
+      {[...(h.notes ?? [])].reverse().map((n, i) => <View key={i}>
+        <Text style={muted}>{new Date(n.createdAt).toLocaleDateString()}</Text>
+        <Text style={ink}>{n.text}</Text>
+      </View>)}
+      {live && <View style={s.row}>
+        <Pressable disabled={busy} onPress={onEdit} style={s.action}><Text style={{ color: accent }}>Edit habit</Text></Pressable>
+        <Pressable disabled={busy} onPress={() => confirmDelete(h.id)} style={s.action}><Text style={{ color: c.status.error }}>Delete</Text></Pressable>
+      </View>}
+    </>}
+  </View>;
 }
 
-export default function HabitCard({ habit, onToggle, onDelete, disabled = false }: HabitCardProps) {
-  const { colors, isDark } = useTheme();
-  const completed = isCompletedToday(habit);
-  const [isToggling, setIsToggling] = React.useState(false);
-  const timer = useHabitTimer(habit.id);
-
-  const scale = useSharedValue(1);
-  const checkScale = useSharedValue(completed ? 1 : 0);
-
-  const categoryColor = getCategoryColor(habit.category);
-  const categoryIcon = getCategoryIcon(habit.category);
-
-  React.useEffect(() => {
-    checkScale.value = withSpring(completed ? 1 : 0, { damping: 12, stiffness: 300 });
-  }, [completed]);
-
-  // Auto-stop timer when habit is completed
-  React.useEffect(() => {
-    if (completed && timer.isRunning) {
-      timer.stop();
-    }
-  }, [completed]);
-
-  const handleToggle = React.useCallback(() => {
-    if (disabled || isToggling) return;
-    setIsToggling(true);
-    scale.value = withSpring(0.97, { damping: 15, stiffness: 400 });
-    scale.value = withSpring(1, { damping: 12, stiffness: 300 });
-    onToggle(habit.id);
-    setTimeout(() => setIsToggling(false), 500);
-  }, [isToggling, habit.id, onToggle]);
-
-  const handleTimerPress = React.useCallback(() => {
-    if (completed) return;
-    if (timer.isRunning) {
-      timer.stop();
-    } else {
-      timer.start();
-    }
-  }, [completed, timer]);
-
-  const handleTimerLongPress = React.useCallback(() => {
-    Alert.alert('Reset Timer', 'Reset today\'s timer for this habit?', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Reset', style: 'destructive', onPress: () => timer.reset() },
-    ]);
-  }, [timer]);
-
-  const cardAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  const checkAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: checkScale.value }],
-    opacity: checkScale.value,
-  }));
-
-  const streakColor = habit.streak >= 30 ? '#F59E0B' : habit.streak >= 14 ? '#8B5CF6' : habit.streak >= 7 ? '#06B6D4' : '#FB923C';
-
-  const timerColor = timer.isRunning
-    ? colors.status.success
-    : completed
-      ? colors.text.tertiary
-      : colors.text.secondary;
-
-  return (
-    <Animated.View style={[cardAnimatedStyle, styles.container]}>
-      <View
-        style={[
-          styles.card,
-          {
-            backgroundColor: colors.card.background,
-            borderColor: completed ? `${categoryColor}30` : colors.border.light,
-          },
-          completed && { opacity: 0.75 },
-        ]}
-      >
-        {/* ─── Row 1: Checkbox + Name + Delete ─── */}
-        <View style={styles.topRow}>
-          <Pressable
-            onPress={handleToggle}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-          >
-            <View
-              style={[
-                styles.checkbox,
-                completed
-                  ? { borderColor: categoryColor, backgroundColor: categoryColor }
-                  : { borderColor: colors.border.medium, backgroundColor: 'transparent' },
-              ]}
-            >
-              <Animated.View style={checkAnimatedStyle}>
-                <Ionicons name="checkmark" size={14} color="#fff" />
-              </Animated.View>
-            </View>
-          </Pressable>
-
-          <View style={styles.nameSection}>
-            <ThemedText
-              variant={completed ? 'secondary' : 'primary'}
-              weight="semibold"
-              size="base"
-              numberOfLines={1}
-              style={completed ? styles.strikethrough : undefined}
-            >
-              {habit.name}
-            </ThemedText>
-          </View>
-
-          <Pressable
-            onPress={() => onDelete(habit.id)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.5 }]}
-          >
-            <Ionicons name="close" size={16} color={colors.text.tertiary} />
-          </Pressable>
-        </View>
-
-        {/* ─── Row 2: Meta chips ─── */}
-        <View style={styles.bottomRow}>
-          {/* Category */}
-          <View style={[styles.chip, { backgroundColor: `${categoryColor}12` }]}>
-            <Ionicons name={categoryIcon as any} size={11} color={categoryColor} />
-            <ThemedText size="xs" style={{ color: categoryColor }}>
-              {habit.category}
-            </ThemedText>
-          </View>
-
-          {/* Streak */}
-          {habit.streak > 0 && (
-            <View style={[styles.chip, { backgroundColor: `${streakColor}12` }]}>
-              <Ionicons name="flame" size={11} color={streakColor} />
-              <ThemedText size="xs" weight="semibold" style={{ color: streakColor }}>
-                {habit.streak}d
-              </ThemedText>
-            </View>
-          )}
-
-          {/* Timer */}
-          <Pressable
-            onPress={handleTimerPress}
-            onLongPress={handleTimerLongPress}
-            style={[
-              styles.chip,
-              {
-                backgroundColor: timer.isRunning
-                  ? `${colors.status.success}12`
-                  : isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.04)',
-              },
-            ]}
-          >
-            <Ionicons
-              name={timer.isRunning ? 'pause' : 'timer-outline'}
-              size={11}
-              color={timerColor}
-            />
-            <ThemedText
-              size="xs"
-              weight={timer.isRunning ? 'semibold' : 'normal'}
-              style={{ color: timerColor, fontVariant: ['tabular-nums'] }}
-            >
-              {timer.display}
-            </ThemedText>
-          </Pressable>
-
-          {/* XP */}
-          {(habit.xp || 0) > 0 && (
-            <View style={[styles.chip, { backgroundColor: `${colors.brand.primary}10` }]}>
-              <Ionicons name="star" size={10} color={colors.brand.primary} />
-              <ThemedText size="xs" weight="semibold" style={{ color: colors.brand.primary }}>
-                {habit.xp}
-              </ThemedText>
-            </View>
-          )}
-        </View>
-      </View>
-    </Animated.View>
-  );
-}
-
-const styles = StyleSheet.create({
-  container: {
-    marginBottom: 10,
-  },
-  card: {
-    borderRadius: 14,
-    borderWidth: 1,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-  },
-
-  // ── Row 1 ──
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 8,
-    borderWidth: 2,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  nameSection: {
-    flex: 1,
-    marginHorizontal: 12,
-  },
-  strikethrough: {
-    textDecorationLine: 'line-through',
-    opacity: 0.5,
-  },
-  deleteBtn: {
-    padding: 4,
-  },
-
-  // ── Row 2 ──
-  bottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    marginLeft: 36, // align with text (24 checkbox + 12 margin)
-    gap: 6,
-    flexWrap: 'wrap',
-  },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 20,
-    gap: 4,
-  },
+const s = StyleSheet.create({
+  card: { borderWidth: 1, borderRadius: 20, padding: 15, gap: 13 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  name: { fontSize: 17, fontWeight: '700' },
+  icon: { width: 42, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+  input: { flex: 1, padding: 12, borderRadius: 12 },
+  action: { flex: 1, alignItems: 'center', padding: 12 },
 });

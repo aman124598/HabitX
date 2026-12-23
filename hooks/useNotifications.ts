@@ -25,13 +25,13 @@ export function useNotifications() {
         // Initialize the enhanced notification service
         await enhancedNotificationService.initialize();
         
-        const hasPermission = await enhancedNotificationService.requestPermissions();
+        const hasPermission = enhancedNotificationService.getSettings().enabled && await enhancedNotificationService.requestPermissions();
         if (hasPermission) {
           // Schedule daily reminders (morning and evening)
           await enhancedNotificationService.scheduleDailyReminders();
           console.log('Enhanced notifications initialized successfully');
         } else {
-          console.warn('Notification permissions denied by user');
+          await enhancedNotificationService.cancelAllNotifications();
         }
       } catch (error) {
         console.error('Failed to initialize notifications:', error);
@@ -63,22 +63,22 @@ export function useNotifications() {
         case 'evening_reminder':
         case 'daily_reminder':
           // Navigate to home screen
-          router.push('/(tabs)/home');
+          router.navigate('/(tabs)/home');
           break;
         case 'streak_motivation':
           // Navigate to home screen to see habits
-          router.push('/(tabs)/home');
+          router.navigate('/(tabs)/home');
           break;
         case 'xp_reward':
         case 'level_up':
           // Navigate to stats/gamification screen
-          router.push('/(tabs)/stats');
+          router.navigate('/(tabs)/stats');
           break;
         default:
           // Handle notification response with enhanced service
           enhancedNotificationService.handleNotificationResponse(response);
           // Default navigation to home
-          router.push('/(tabs)/home');
+          router.navigate('/(tabs)/home');
       }
     });
 

@@ -43,16 +43,18 @@ const NotificationSettingsScreen: React.FC<NotificationSettingsScreenProps> = ({
   };
 
   const updateSetting = async (key: keyof NotificationSettings, value: any) => {
+    if (key === 'enabled' && value && !(await enhancedNotificationService.requestPermissions())) {
+      Alert.alert('Permission needed', 'Allow notifications in device settings to enable reminders.');
+      return;
+    }
     const newSettings = { ...settings, [key]: value };
     setSettings(newSettings);
     
     try {
       await enhancedNotificationService.saveSettings({ [key]: value });
       
-      // If enabling notifications for the first time, schedule them
-      if (key === 'enabled' && value) {
-        await enhancedNotificationService.scheduleDailyReminders();
-      }
+      if (newSettings.enabled) await enhancedNotificationService.scheduleDailyReminders();
+      else await enhancedNotificationService.cancelAllNotifications();
     } catch (error) {
       console.error('Failed to update notification setting:', error);
       Alert.alert('Error', 'Failed to update notification settings. Please try again.');
@@ -65,11 +67,7 @@ const NotificationSettingsScreen: React.FC<NotificationSettingsScreenProps> = ({
     }
 
     if (selectedTime && showTimePicker.type) {
-      const timeString = selectedTime.toLocaleTimeString('en-US', {
-        hour12: false,
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      const timeString = [selectedTime.getHours(), selectedTime.getMinutes()].map(n => String(n).padStart(2, '0')).join(':');
 
       let settingKey: keyof NotificationSettings;
       switch (showTimePicker.type) {

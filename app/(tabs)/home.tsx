@@ -1,342 +1,143 @@
-import React, { useState, useEffect } from 'react';
-import { View, StyleSheet, ScrollView, Pressable, ActivityIndicator, Modal, RefreshControl } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import React, { useState } from 'react';
+import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
-import Header from '../../components/habits/Header';
-import FullScreenHabitForm from '../../components/habits/FullScreenHabitForm';
-import HabitCard from '../../components/habits/HabitCard';
-import EmptyState from '../../components/habits/EmptyState';
-import { ThemedView, ThemedText, ThemedCard } from '../../components/Themed';
+import { LinearGradient } from 'expo-linear-gradient';
+import { useRouter } from 'expo-router';
 import { useHabits } from '../../hooks/useHabits';
 import { useAuth } from '../../lib/authContext';
 import { useTheme } from '../../lib/themeContext';
-import { getGreeting, calculateCurrentStreak, calculateSuccessRate, isCompletedToday, getToday } from '../../lib/habitStats';
-import Theme, { getShadow } from '../../lib/theme';
-import EditProfileModal from '../../components/settings/EditProfileModal';
-import { UserAvatar } from '../../components/UserAvatar';
-
-// Empty state is now a separate component
+import { checked, dateLabel, shift, summary } from '../../lib/routine';
+import { Habit, CreateHabitData } from '../../lib/habitsApi';
+import FullScreenHabitForm from '../../components/habits/FullScreenHabitForm';
+import HabitCard from '../../components/habits/HabitCard';
 
 export default function HomeTab() {
-  const { habits, loading, addHabit, toggleHabit, confirmDelete } = useHabits();
+  const { habits, today, xp, loading, refresh, offline, addHabit, updateHabit } = useHabits();
   const { user } = useAuth();
-  const { colors, isDark, setThemeMode } = useTheme();
-  const [showAdd, setShowAdd] = useState(false);
-  const [showProfile, setShowProfile] = useState(false);
-  const [showEditProfile, setShowEditProfile] = useState(false);
-  const [localAvatar, setLocalAvatar] = useState<string | null>(null);
-  const [selectedDate, setSelectedDate] = useState(new Date());
-  const scaleAnim = useSharedValue(1);
+  const { colors: c, isDark, setThemeMode } = useTheme();
+  const router = useRouter();
+  const [selection, select] = useState<string | null>(null);
+  const [editor, edit] = useState<Habit | 'new' | null>(null);
+  const [filter, filterBy] = useState('Due');
+  const [query, search] = useState('');
+  const [searching, showSearch] = useState(false);
+  const day = selection ?? today;
+  const live = day === today;
+  const { list, done, rate } = summary(habits, day);
+  const days = Array.from({ length: 7 }, (_, i) => shift(today, i - 6));
+  const library = filter === 'Library';
+  const visible = (library ? habits : list).filter(h =>
+    (library || filter === 'Due' || checked(h, day) === (filter === 'Done')) &&
+    [h.name, h.goal, h.category, h.description].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
+  const ink = { color: c.text.primary };
+  const muted = { color: c.text.secondary };
+  const accent = isDark ? '#70E2C6' : c.brand.primary;
 
-  // Load locally-stored avatar
-  React.useEffect(() => {
-    AsyncStorage.getItem('@habit_user_avatar').then(v => setLocalAvatar(v));
-  }, [showEditProfile]); // Refresh when edit modal closes
-
-  // Calculate dynamic stats
-  const { greeting: baseGreeting, subtitle } = getGreeting();
-  // Show just the greeting, username shown separately if needed
-  const greeting = baseGreeting;
-  const currentStreak = calculateCurrentStreak(habits);
-  // Use today's completion percentage in the header so the displayed
-  // 'Success Rate' matches the counts shown elsewhere on the screen.
-  const todaySuccessRate = calculateSuccessRate(habits);
-
-  // Format selected date to YYYY-MM-DD for comparison
-  const selectedDateStr = `${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`;
-  const todayStr = getToday();
-  const isSelectedToday = selectedDateStr === todayStr;
-  const isFutureDate = selectedDateStr > todayStr;
-
-  // Future dates: no habits to show. Past/today: show habits created on or before that date.
-  const filteredHabits = isFutureDate ? [] : habits.filter(h => {
-    const startDate = h.startDate || h.createdAt?.split('T')[0];
-    return startDate <= selectedDateStr;
-  });
-
-  const completedOnDate = filteredHabits.filter(h => h.lastCompletedOn === selectedDateStr).length;
-
-  // Add subtle animation when stats change
-  useEffect(() => {
-    scaleAnim.value = withSequence(
-      withTiming(1.02, { duration: 200 }),
-      withTiming(1, { duration: 200 })
-    );
-  }, [currentStreak, todaySuccessRate]);
-
-  const headerAnimatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scaleAnim.value }]
-  }));
-
-  const handleCreateHabit = () => {
-    setShowAdd(true);
-  };
-
-  const handleAddHabit = async (habitData: any) => {
+  async function save(data: CreateHabitData) {
     try {
-      await addHabit(habitData);
-      setShowAdd(false);
-    } catch (error) {
-      // Error is already handled by the useHabits hook
-      // Keep the form open so user can try again
-    }
-  };
+      if (editor && editor !== 'new') await updateHabit(editor.id, data);
+      else { await addHabit(data); select(null); filterBy('Due'); }
+      search('');
+      edit(null);
+    } catch (e) { Alert.alert('Could not save habit', (e as Error).message); }
+  }
 
-  return (
-    <ThemedView variant="primary" style={styles.container}>
-      <Animated.View style={headerAnimatedStyle}>
-        <Header
-          greeting={greeting}
-          subtitle={subtitle}
-          currentStreak={currentStreak}
-          successRate={todaySuccessRate}
-          selectedDate={selectedDate}
-          onDateSelect={setSelectedDate}
-          onProfile={() => {
-            setShowProfile(true);
-          }}
-          onToggleTheme={() => setThemeMode(isDark ? 'light' : 'dark')}
-        />
-      </Animated.View>
-
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Habit Form - show as full-screen card when adding a new habit */}
-        <FullScreenHabitForm
-          visible={showAdd}
-          onCancel={() => setShowAdd(false)}
-          onSubmit={handleAddHabit}
-        />
-
-        {/* Habits Section */}
-        {filteredHabits.length > 0 && (
-          <>
-            <View style={styles.sectionHeader}>
-              <ThemedText
-                variant="primary"
-                size="xl"
-                weight="bold"
-              >
-                {isSelectedToday ? "Today's Habits" : `${selectedDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}
-              </ThemedText>
-              <ThemedText
-                variant="secondary"
-                size="base"
-                style={styles.progressText}
-              >
-                {completedOnDate}/{filteredHabits.length} completed
-              </ThemedText>
-              <Pressable
-                onPress={handleCreateHabit}
-                style={[styles.addButton, { backgroundColor: colors.brand.primary }]}
-              >
-                <Ionicons
-                  name="add"
-                  size={24}
-                  color={colors.text.inverse}
-                />
-              </Pressable>
-            </View>
-
-            {loading && (
-              <ThemedView variant="secondary" style={styles.loadingContainer}>
-                <ActivityIndicator
-                  size="large"
-                  color={colors.brand.primary}
-                />
-              </ThemedView>
-            )}
-
-            {!loading && filteredHabits.map(habit => (
-              <HabitCard
-                key={habit.id}
-                habit={habit}
-                onToggle={isSelectedToday ? toggleHabit : () => { }}
-                onDelete={confirmDelete}
-                disabled={!isSelectedToday}
-              />
-            ))}
-
-          </>
-        )}
-
-        {/* Empty State */}
-        {!loading && filteredHabits.length === 0 && !showAdd && (
-          isFutureDate ? (
-            <View style={styles.futureMessage}>
-              <Ionicons name="calendar-outline" size={48} color={colors.text.tertiary} />
-              <ThemedText variant="tertiary" size="lg" weight="semibold" style={{ marginTop: 12, textAlign: 'center' }}>
-                Future date
-              </ThemedText>
-              <ThemedText variant="tertiary" size="sm" style={{ marginTop: 4, textAlign: 'center' }}>
-                Habits will appear here when this day arrives
-              </ThemedText>
-            </View>
-          ) : (
-            <EmptyState onCreateHabit={handleCreateHabit} />
-          )
-        )}
-      </ScrollView>
-
-      {/* Profile-only modal (opened from header profile button) */}
-      <Modal
-        visible={showProfile}
-        animationType="slide"
-        transparent={true}
-        onRequestClose={() => setShowProfile(false)}
-      >
-        <View style={styles.profileModalOverlay}>
-          <ThemedCard variant="default" style={styles.profileModalContent}>
-            <View style={styles.profileModalHeader}>
-              <ThemedText variant="primary" size="xl" weight="bold">Profile</ThemedText>
-              <Pressable onPress={() => setShowProfile(false)} style={styles.profileCloseButton}>
-                <Ionicons name="close" size={20} color={colors.text.primary} />
-              </Pressable>
-            </View>
-
-            <View style={styles.userInfoCard}>
-              <View style={{ marginRight: Theme.spacing.lg }}>
-                <UserAvatar
-                  username={user?.username || 'U'}
-                  avatarUrl={localAvatar || user?.avatar}
-                  size="lg"
-                />
-              </View>
-              <View style={styles.userDetails}>
-                <ThemedText variant="primary" weight="bold" size="xl">
-                  {user?.username || 'User'}
-                </ThemedText>
-                <ThemedText variant="secondary" size="sm">
-                  {user?.email || 'No email'}
-                </ThemedText>
-                <ThemedText variant="tertiary" size="xs" style={styles.memberSince}>
-                  {habits.length} active habits
-                </ThemedText>
-              </View>
-            </View>
-
-            <Pressable
-              onPress={() => { setShowProfile(false); setShowEditProfile(true); }}
-              style={[styles.editProfileBtn, { backgroundColor: colors.brand.primary }]}
-            >
-              <Ionicons name="create-outline" size={18} color="#FFFFFF" />
-              <ThemedText weight="semibold" size="base" style={{ color: '#FFFFFF', marginLeft: 8 }}>
-                Edit Profile
-              </ThemedText>
-            </Pressable>
-          </ThemedCard>
+  return <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: c.background.primary }}>
+    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled"
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={refresh} tintColor={accent} />}>
+      <View style={s.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={[s.kicker, { color: accent }]}>{dateLabel(day, { weekday: 'long', month: 'short', day: 'numeric' }).toUpperCase()}</Text>
+          <Text style={[s.title, ink]}>{live ? 'Today' : 'Day review'}</Text>
         </View>
-      </Modal>
-
-      {/* Edit Profile Modal */}
-      <Modal
-        visible={showEditProfile}
-        animationType="slide"
-        transparent
-        onRequestClose={() => setShowEditProfile(false)}
-      >
-        <EditProfileModal
-          visible={showEditProfile}
-          onClose={() => setShowEditProfile(false)}
-        />
-      </Modal>
-    </ThemedView>
-  );
+        <Pressable style={s.icon} accessibilityLabel="Switch theme" onPress={() => setThemeMode(isDark ? 'light' : 'dark')}>
+          <Ionicons name={isDark ? 'sunny-outline' : 'moon-outline'} color={c.text.primary} size={21} />
+        </Pressable>
+        <Pressable accessibilityLabel="Profile and settings" onPress={() => router.navigate('/(tabs)/settings')}
+          style={[s.icon, { backgroundColor: c.background.tertiary }]}>
+          <Text style={[s.bold, ink]}>{user?.username?.slice(0, 2).toUpperCase() || 'HX'}</Text>
+        </Pressable>
+      </View>
+      {offline && <Pressable onPress={refresh}><Text style={muted}>Sync failed. Showing saved data. Tap to retry.</Text></Pressable>}
+      <LinearGradient colors={['#103D41', '#095E55']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
+        <View style={s.row}>
+          <Text style={[s.kicker, { color: '#ACEAD6', flex: 1 }]}>DAILY PROGRESS</Text>
+          <Pressable onPress={() => router.navigate('/(tabs)/stats')}>
+            <Text style={{ color: '#D5F8B9', fontWeight: '700' }}>{xp.lastXPGain ? '+' + xp.lastXPGain + ' XP' : 'Level ' + xp.level}  ↗</Text>
+          </Pressable>
+        </View>
+        <View style={s.row}>
+          <Text style={s.score}>{rate}%</Text>
+          <Text style={{ color: '#DBF2ED' }}>{done} of {list.length} complete</Text>
+        </View>
+        <View style={s.track}><View style={[s.fill, { width: `${rate}%` }]} /></View>
+        <View style={s.row}>
+          {days.map(d => {
+            const active = day === d;
+            const result = summary(habits, d);
+            const color = active ? '#123937' : '#F5FFFC';
+            return <Pressable key={d} accessibilityLabel={d} accessibilityState={{ selected: active }}
+              onPress={() => { select(d === today ? null : d); filterBy('Due'); }}
+              style={[s.date, active && { backgroundColor: '#CDFAA6' }]}>
+              <Text style={{ color, fontSize: 11 }}>{dateLabel(d, { weekday: 'short' })}</Text>
+              <Text style={[s.bold, { color }]}>{Number(d.slice(-2))}</Text>
+              <View style={[s.dot, { backgroundColor: result.done ? color : 'transparent' }]} />
+            </Pressable>;
+          })}
+        </View>
+      </LinearGradient>
+      <View style={s.row}>
+        <Text style={[ink, s.heading]}>{library ? 'All habits' : 'Your routine'}</Text>
+        <Pressable style={s.icon} accessibilityLabel="Search habits" onPress={() => { search(''); showSearch(!searching); }}>
+          <Ionicons name={searching ? 'close' : 'search-outline'} size={22} color={c.text.primary} />
+        </Pressable>
+        <Pressable onPress={() => edit('new')} style={[s.add, { backgroundColor: c.brand.primary }]}>
+          <Text style={{ color: 'white', fontWeight: '700' }}>＋ New habit</Text>
+        </Pressable>
+      </View>
+      {searching && <TextInput autoFocus value={query} onChangeText={search} placeholder="Search by habit, goal or category"
+        placeholderTextColor={c.text.secondary} style={[s.add, ink, { backgroundColor: c.background.tertiary }]} />}
+      <View style={s.row}>
+        {['Due', 'Open', 'Done', 'Library'].map(f => <Pressable key={f} accessibilityState={{ selected: f === filter }}
+          onPress={() => { filterBy(f); if (f === 'Library') select(null); }}
+          style={[s.tab, { borderBottomColor: filter === f ? accent : c.border.light }]}>
+          <Text style={{ color: filter === f ? accent : c.text.secondary, fontWeight: '600' }}>{f}</Text>
+        </Pressable>)}
+      </View>
+      {!live && <Pressable onPress={() => select(null)}><Text style={muted}>Read-only history  ·  Return to today →</Text></Pressable>}
+      {visible.map(h => <HabitCard key={h.id + today + (h.lastCompletedOn || '')} habit={h} day={day} onEdit={() => edit(h)} />)}
+      {!loading && !visible.length && <View style={s.empty}>
+        <Ionicons name="leaf-outline" size={36} color={accent} />
+        <Text style={[s.bold, ink]}>{!habits.length ? 'Start with one small habit' : filter === 'Open' && !query && list.length > 0 ? 'All caught up' : 'No habits in this view'}</Text>
+        <Pressable onPress={() => habits.length ? (filterBy('Library'), select(null), search('')) : edit('new')}>
+          <Text style={{ color: accent }}>{habits.length ? 'Browse all habits' : 'Create your first habit →'}</Text>
+        </Pressable>
+      </View>}
+    </ScrollView>
+    {editor && <FullScreenHabitForm visible onCancel={() => edit(null)} onSubmit={save}
+      initial={editor === 'new' ? undefined : {
+        name: editor.name, goal: editor.goal, description: editor.description, category: editor.category,
+        startDate: editor.startDate, frequency: editor.frequency, customFrequency: editor.customFrequency,
+      }} />}
+  </SafeAreaView>;
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-
-  scrollContent: {
-    padding: Theme.spacing.md,
-    paddingTop: Theme.spacing.lg,
-  },
-
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Theme.spacing.md,
-    marginHorizontal: Theme.spacing.xs,
-    paddingHorizontal: Theme.spacing.sm,
-  },
-
-  progressText: {
-    flex: 1,
-    textAlign: 'center',
-    marginHorizontal: Theme.spacing.sm,
-  },
-
-  addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    ...getShadow('sm'),
-  },
-
-  xpCard: {
-    marginHorizontal: Theme.spacing.md,
-    marginBottom: Theme.spacing.sm,
-  },
-
-  loadingContainer: {
-    padding: Theme.spacing.xl,
-    alignItems: 'center',
-    marginVertical: Theme.spacing.md,
-  },
-
-  // Empty state styles moved to component
-  profileModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: Theme.spacing.lg,
-  },
-  profileModalContent: {
-    width: '100%',
-    maxWidth: 420,
-    borderRadius: Theme.borderRadius.lg,
-    padding: Theme.spacing.lg,
-  },
-  profileModalHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: Theme.spacing.md,
-  },
-  profileCloseButton: {
-    padding: Theme.spacing.sm,
-  },
-  userInfoCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  editProfileBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: Theme.borderRadius.lg,
-    marginTop: Theme.spacing.lg,
-  },
-  userDetails: {
-    flex: 1,
-  },
-  memberSince: {
-    marginTop: Theme.spacing.xs,
-  },
-  futureMessage: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: Theme.spacing.xxxxl,
-    paddingHorizontal: Theme.spacing.xl,
-  },
+const s = StyleSheet.create({
+  page: { padding: 18, paddingBottom: 108, gap: 14, width: '100%', maxWidth: 760, alignSelf: 'center' },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  title: { fontSize: 34, letterSpacing: -1, fontWeight: '800' },
+  heading: { flex: 1, fontSize: 21, fontWeight: '700' },
+  bold: { fontWeight: '700', fontSize: 16 },
+  kicker: { fontSize: 11, letterSpacing: 1.6, fontWeight: '700' },
+  icon: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  hero: { padding: 18, borderRadius: 25, gap: 12 },
+  score: { fontSize: 43, letterSpacing: -2, fontWeight: '800', color: 'white', flex: 1 },
+  track: { height: 7, backgroundColor: '#FFFFFF2A', borderRadius: 8, marginBottom: 5 },
+  fill: { height: 7, backgroundColor: '#CDFAA6', borderRadius: 8 },
+  date: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 8, borderRadius: 14 },
+  dot: { width: 4, height: 4, borderRadius: 2 },
+  add: { padding: 12, borderRadius: 14 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 10, borderBottomWidth: 2 },
+  empty: { alignItems: 'center', gap: 12, paddingVertical: 30 },
 });

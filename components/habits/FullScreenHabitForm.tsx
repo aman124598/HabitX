@@ -8,7 +8,7 @@ type FullScreenHabitFormProps = HabitFormProps & {
   visible: boolean;
 };
 
-export default function FullScreenHabitForm({ visible, onCancel, onSubmit }: FullScreenHabitFormProps) {
+export default function FullScreenHabitForm({ visible, initial, onCancel, onSubmit }: FullScreenHabitFormProps) {
   const { isDark } = useTheme();
 
   return (
@@ -31,7 +31,7 @@ export default function FullScreenHabitForm({ visible, onCancel, onSubmit }: Ful
             </View>
 
             <View style={styles.formContainer}>
-              <HabitForm onCancel={onCancel} onSubmit={onSubmit} inline hideTitle />
+              <HabitForm initial={initial} onCancel={onCancel} onSubmit={onSubmit} inline hideTitle />
             </View>
           </View>
         </View>
@@ -50,7 +50,7 @@ const styles = StyleSheet.create({
   },
   card: {
     width: '100%',
-    height: '80%', // Bottom sheet style instead of floating card
+    maxWidth: 600, alignSelf: 'center', height: '85%', // Bottom sheet style instead of floating card
     borderTopLeftRadius: Theme.borderRadius.xxl,
     borderTopRightRadius: Theme.borderRadius.xxl,
     overflow: 'hidden',

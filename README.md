@@ -31,13 +31,23 @@ Whether you want to drink more water, read daily, or learn a new skill, Habit X 
 
 ---
 
+## Mobile app rollout
+
+Deploy the matching backend before releasing the Expo client. The app uses the new habit history fields, journal persistence and authenticated `POST /api/habits/restore` endpoint. Older records carry forward the latest recorded streak when the next check-in changes. Dates before that streak cannot be recovered.
+
+Weekly habits repeat on the weekday of their start date. Interval habits count from the same date. Editing the schedule also changes which past days count as due in Insights. Recorded check-ins remain visible.
+
+Restoring a JSON habit backup replaces the signed-in account's habits in a Firestore batch. Device timers and notification preferences do not transfer. CSV is for reporting only.
+
+Run `npm test -- --runInBand` at the project root for schedule, date and check-in tests.
+
 ## ✨ Features
 
 <table>
   <tr>
     <td width="50%">
       <h3>🎯 <b>Focus on What Matters</b></h3>
-      <p>Create and track daily habits with a single tap. The interface is distraction-free, letting you focus entirely on your goals.</p>
+      <p>Start with a template or create a daily, weekly or interval habit. Use Today to check in, time a session or add a journal entry under Details.</p>
     </td>
     <td width="50%">
       <h3>🔥 <b>Streak Momentum</b></h3>
@@ -47,11 +57,11 @@ Whether you want to drink more water, read daily, or learn a new skill, Habit X 
   <tr>
     <td width="50%">
       <h3>📊 <b>Insightful Analytics</b></h3>
-      <p>View completion rates, weekly trends, and monthly summaries to understand your detailed performance.</p>
+      <p>Compare 7 or 28 days of check-ins in Insights. Tap a date to review individual habits and see which days you completed your entire routine.</p>
     </td>
     <td width="50%">
       <h3>☁️ <b>Cloud Sync & Offline</b></h3>
-      <p>Your data is safe and syncs across devices. No internet? No problem. Track offline and sync later.</p>
+      <p>Review the last synced list offline on your device. Saving changes requires a connection. Pull down to retry a failed sync.</p>
     </td>
   </tr>
   <tr>

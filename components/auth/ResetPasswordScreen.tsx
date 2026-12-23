@@ -163,7 +163,7 @@ export default function ResetPasswordScreen({ onBackToLogin, email: propEmail, r
             // Reset Form
             <>
               <View style={styles.iconContainer}>
-                <Ionicons name="key-outline" size={48} color="#DC2626" />
+                <Ionicons name="key-outline" size={48} color="#08796B" />
               </View>
 
               <View style={styles.header}>
@@ -182,7 +182,7 @@ export default function ResetPasswordScreen({ onBackToLogin, email: propEmail, r
                       <Ionicons 
                         name="lock-closed" 
                         size={18} 
-                        color={focusedInput === 'newPassword' ? '#DC2626' : '#6B7280'} 
+                        color={focusedInput === 'newPassword' ? '#08796B' : '#6B7280'}
                       />
                     </View>
                     <TextInput
@@ -218,7 +218,7 @@ export default function ResetPasswordScreen({ onBackToLogin, email: propEmail, r
                       <Ionicons 
                         name="shield-checkmark" 
                         size={18} 
-                        color={focusedInput === 'confirmPassword' ? '#DC2626' : '#6B7280'} 
+                        color={focusedInput === 'confirmPassword' ? '#08796B' : '#6B7280'}
                       />
                     </View>
                     <TextInput
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#101D22',
   },
   scrollContent: {
     flexGrow: 1,
@@ -310,7 +310,7 @@ const styles = StyleSheet.create({
     height: 64,
   },
   card: {
-    backgroundColor: '#141414',
+    backgroundColor: '#192B31',
     borderRadius: 24,
     padding: 28,
     marginHorizontal: 4,
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
@@ -364,15 +364,15 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     borderWidth: 2,
     borderColor: '#2A2A2A',
     borderRadius: 16,
     paddingHorizontal: 4,
   },
   inputWrapperFocused: {
-    borderColor: '#DC2626',
-    backgroundColor: 'rgba(220, 38, 38, 0.05)',
+    borderColor: '#08796B',
+    backgroundColor: 'rgba(8, 121, 107, 0.05)',
   },
   inputIconContainer: {
     width: 44,
@@ -395,7 +395,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     marginBottom: 12,
     borderRadius: 16,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#08796B',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -426,7 +426,7 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#2A2A2A',
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     gap: 8,
   },
   secondaryButtonText: {

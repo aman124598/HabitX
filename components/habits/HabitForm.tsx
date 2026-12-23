@@ -1,34 +1,43 @@
+import { getToday } from '../../lib/dateHelper';
 import React, { useState } from 'react';
 import { View, TextInput, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { ThemedText } from '../Themed';
 import { useTheme } from '../../lib/themeContext';
 import Theme from '../../lib/theme';
 import { CreateHabitData, CustomFrequency } from '../../lib/habitsApi';
-import { CATEGORIES, FREQUENCIES, CUSTOM_FREQUENCY_TYPES } from '../../lib/habitUtils';
+import { CATEGORIES, FREQUENCIES } from '../../lib/habitUtils';
 import { Ionicons } from '@expo/vector-icons';
 
 export type HabitFormProps = {
   onCancel: () => void;
   onSubmit: (habitData: CreateHabitData) => void;
+  initial?: CreateHabitData;
   inline?: boolean;
   hideTitle?: boolean;
 };
 
 const categoryOptions = CATEGORIES;
 const frequencies = FREQUENCIES;
+const starters = [
+  { name: 'Morning walk', goal: '20 minutes', category: 'Health' },
+  { name: 'Read a book', goal: '10 pages', category: 'Learning' },
+  { name: 'Focus session', goal: '25 minutes', category: 'Work' },
+  { name: 'Evening journal', goal: '3 sentences', category: 'Lifestyle' },
+] as const;
 
-export default function HabitForm({ onCancel, onSubmit, inline = false, hideTitle = false }: HabitFormProps) {
+export default function HabitForm({ initial, onCancel, onSubmit, inline = false, hideTitle = false }: HabitFormProps) {
   const { colors, isDark } = useTheme();
-  const [formData, setFormData] = useState<CreateHabitData>({
+  const [formData, setFormData] = useState<CreateHabitData>(initial ?? {
     name: '',
     description: '',
     goal: '',
     frequency: 'daily',
     category: 'Health',
-    startDate: new Date().toISOString().split('T')[0],
+    startDate: getToday(),
   });
 
-  const handleSubmit = () => {
+  const [saving, setSaving] = useState(false);
+  const handleSubmit = async () => {
     if (formData.name.trim()) {
       const submitData = {
         ...formData,
@@ -36,27 +45,35 @@ export default function HabitForm({ onCancel, onSubmit, inline = false, hideTitl
         description: formData.description?.trim() || '',
         goal: formData.goal?.trim() || '',
       };
-      onSubmit(submitData);
+      setSaving(true);
+      try { await onSubmit(submitData); } finally { setSaving(false); }
     }
   };
 
-  const isFormValid = formData.name.trim() && formData.category;
+  const isFormValid = !saving && formData.name.trim() && formData.category;
 
   const sectionLabelBg = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)';
 
   const content = (
     <View style={styles.wrapper}>
       <ScrollView
-        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 20 }}
       >
-        {/* Habit Name - Large and Clean */}
+        {!initial && !formData.name && <ScrollView horizontal keyboardShouldPersistTaps="handled"
+          showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.categoryScroll, { marginBottom: 16 }]}>
+          {starters.map(item => <Pressable key={item.name}
+            onPress={() => setFormData(prev => ({ ...prev, ...item }))}
+            style={[styles.chip, { backgroundColor: colors.background.tertiary }]}>
+            <ThemedText size="sm">{item.name}</ThemedText>
+          </Pressable>)}
+        </ScrollView>}
         <TextInput
           style={[
             styles.titleInput,
             { color: colors.text.primary }
           ]}
-          placeholder="Habit Name"
+          maxLength={100} placeholder="Name your habit"
           placeholderTextColor={colors.text.tertiary}
           value={formData.name}
           onChangeText={(text) => setFormData(prev => ({ ...prev, name: text }))}
@@ -74,13 +91,17 @@ export default function HabitForm({ onCancel, onSubmit, inline = false, hideTitl
               borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)',
             }
           ]}
-          placeholder="Goal (e.g. 10 mins, 5 pages) - Optional"
+          maxLength={150} placeholder="Goal (e.g. 10 mins, 5 pages) - Optional"
           placeholderTextColor={colors.text.tertiary}
           value={formData.goal}
           onChangeText={(text) => setFormData(prev => ({ ...prev, goal: text }))}
           returnKeyType="done"
         />
 
+        <TextInput multiline maxLength={200} placeholder="When and where will you do it?"
+          placeholderTextColor={colors.text.tertiary} value={formData.description}
+          style={[styles.goalInput, {color: colors.text.primary, borderColor: colors.border.light}]}
+          onChangeText={description => setFormData(prev => ({...prev, description}))} />
         {/* Category - Scrolling Pills */}
         <View style={styles.section}>
           <View style={[styles.sectionLabelRow, { backgroundColor: sectionLabelBg }]}>
@@ -153,7 +174,7 @@ export default function HabitForm({ onCancel, onSubmit, inline = false, hideTitl
               borderColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)',
             }
           ]}>
-            {frequencies.filter(f => f.value !== 'custom').map((freq) => {
+            {frequencies.map((freq) => {
               const isSelected = formData.frequency === freq.value;
               return (
                 <Pressable
@@ -169,7 +190,11 @@ export default function HabitForm({ onCancel, onSubmit, inline = false, hideTitl
                       elevation: 2,
                     },
                   ]}
-                  onPress={() => setFormData(prev => ({ ...prev, frequency: freq.value }))}
+                  onPress={() => setFormData(prev => ({
+                    ...prev, frequency: freq.value,
+                    customFrequency: freq.value === 'custom'
+                      ? prev.customFrequency ?? { type: 'every_x_days', value: 2 } : undefined,
+                  }))}
                 >
                   <ThemedText
                     size="sm"
@@ -182,6 +207,17 @@ export default function HabitForm({ onCancel, onSubmit, inline = false, hideTitl
               );
             })}
           </View>
+          {formData.frequency === 'custom' && <View style={[styles.categoryScroll, { marginTop: 12 }]}>
+            <ThemedText size="sm">Repeat every {formData.customFrequency?.value} days from the start date</ThemedText>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              {[2, 3, 4, 5, 10, 14].map(value => <Pressable key={value}
+                style={{ flex: 1, alignItems: 'center', paddingVertical: 12, borderRadius: 10,
+                  backgroundColor: formData.customFrequency?.value === value ? colors.brand.primary : colors.background.tertiary }}
+                onPress={() => setFormData(prev => ({ ...prev, customFrequency: { type: 'every_x_days', value } }))}>
+                <ThemedText style={{ color: formData.customFrequency?.value === value ? '#fff' : colors.text.primary }}>{value}</ThemedText>
+              </Pressable>)}
+            </View>
+          </View>}
         </View>
       </ScrollView>
 
@@ -203,7 +239,7 @@ export default function HabitForm({ onCancel, onSubmit, inline = false, hideTitl
         >
           <Ionicons name="checkmark" size={20} color="#FFFFFF" />
           <ThemedText style={{ color: '#FFFFFF', marginLeft: 6 }} size="base" weight="semibold">
-            Save Habit
+            {saving ? 'Saving…' : initial ? 'Save changes' : 'Add habit'}
           </ThemedText>
         </Pressable>
       </View>

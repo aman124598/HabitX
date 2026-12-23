@@ -19,7 +19,7 @@ export default function ZLogo({ size = 24, color }: ZLogoProps) {
         <Rect
           x="0" y="0" width="100" height="100"
           rx="21" ry="21"
-          fill={color || '#DC2626'}
+          fill={color || '#08796B'}
         />
 
         {/* White "H" */}

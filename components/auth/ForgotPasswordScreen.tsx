@@ -113,7 +113,7 @@ export default function ForgotPasswordScreen({ onBackToLogin, onSwitchToResetPas
           onPress={onBackToLogin}
           disabled={isLoading}
         >
-          <Ionicons name="arrow-back" size={24} color="#DC2626" />
+          <Ionicons name="arrow-back" size={24} color="#08796B" />
           <Text style={styles.backText}>Back</Text>
         </TouchableOpacity>
 
@@ -131,7 +131,7 @@ export default function ForgotPasswordScreen({ onBackToLogin, onSwitchToResetPas
           {!isEmailSent ? (
             <>
               <View style={styles.iconContainer}>
-                <Ionicons name="lock-open-outline" size={48} color="#DC2626" />
+                <Ionicons name="lock-open-outline" size={48} color="#08796B" />
               </View>
 
               <View style={styles.header}>
@@ -150,7 +150,7 @@ export default function ForgotPasswordScreen({ onBackToLogin, onSwitchToResetPas
                       <Ionicons 
                         name="mail" 
                         size={18} 
-                        color={focusedInput === 'email' ? '#DC2626' : '#6B7280'} 
+                        color={focusedInput === 'email' ? '#08796B' : '#6B7280'}
                       />
                     </View>
                     <TextInput
@@ -230,7 +230,7 @@ export default function ForgotPasswordScreen({ onBackToLogin, onSwitchToResetPas
                         <Ionicons 
                           name="key" 
                           size={18} 
-                          color={focusedInput === 'token' ? '#DC2626' : '#6B7280'} 
+                          color={focusedInput === 'token' ? '#08796B' : '#6B7280'}
                         />
                       </View>
                       <TextInput
@@ -287,7 +287,7 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#101D22',
   },
   scrollContent: {
     flexGrow: 1,
@@ -308,7 +308,7 @@ const styles = StyleSheet.create({
   backText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#DC2626',
+    color: '#70E2C6',
   },
   logoContainer: {
     alignItems: 'center',
@@ -319,7 +319,7 @@ const styles = StyleSheet.create({
     height: 64,
   },
   card: {
-    backgroundColor: '#141414',
+    backgroundColor: '#192B31',
     borderRadius: 24,
     padding: 28,
     marginHorizontal: 4,
@@ -331,7 +331,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 20,
@@ -369,15 +369,15 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     borderWidth: 2,
     borderColor: '#2A2A2A',
     borderRadius: 16,
     paddingHorizontal: 4,
   },
   inputWrapperFocused: {
-    borderColor: '#DC2626',
-    backgroundColor: 'rgba(220, 38, 38, 0.05)',
+    borderColor: '#08796B',
+    backgroundColor: 'rgba(8, 121, 107, 0.05)',
   },
   inputIconContainer: {
     width: 44,
@@ -394,7 +394,7 @@ const styles = StyleSheet.create({
   primaryButton: {
     marginBottom: 12,
     borderRadius: 16,
-    backgroundColor: '#DC2626',
+    backgroundColor: '#08796B',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -418,7 +418,7 @@ const styles = StyleSheet.create({
   secondaryButton: {
     marginBottom: 12,
     borderRadius: 16,
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     borderWidth: 1,
     borderColor: '#2A2A2A',
     flexDirection: 'row',

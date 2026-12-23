@@ -36,14 +36,14 @@ const slides: Slide[] = [
   {
     icon: 'rocket',
     emoji: '🚀',
-    title: 'Build Better Habits',
-    subtitle: 'Create, track, and master your daily habits with smart categories and streaks.',
+    title: 'Plan your routine',
+    subtitle: 'Choose a goal, then check in on Today. Open Details to edit a habit or write a journal entry.',
     features: [
       { icon: 'add-circle', text: 'Create habits in Health, Work, Learning & Lifestyle' },
       { icon: 'flame', text: 'Build streaks to stay consistent every day' },
       { icon: 'trophy', text: 'Earn XP and level up as you progress' },
     ],
-    gradient: ['#667eea', '#764ba2', '#f093fb'],
+    gradient: ['#103D41', '#08796B', '#249481'],
   },
   {
     icon: 'timer',
@@ -55,19 +55,19 @@ const slides: Slide[] = [
       { icon: 'bar-chart', text: '7-day time insights and daily breakdown' },
       { icon: 'analytics', text: 'See where your time really goes' },
     ],
-    gradient: ['#11998e', '#38ef7d', '#56ab2f'],
+    gradient: ['#10463F', '#08796B', '#166A58'],
   },
   {
     icon: 'stats-chart',
     emoji: '📊',
-    title: 'Powerful Insights',
-    subtitle: 'Beautiful stats, activity calendar, and progress tracking at a glance.',
+    title: 'Review your progress',
+    subtitle: 'Compare the last 7 or 28 days in Insights. Tap a date to see what you finished.',
     features: [
-      { icon: 'grid', text: 'GitHub-style activity heatmap' },
+      { icon: 'grid', text: 'Daily check-ins and perfect days' },
       { icon: 'notifications', text: 'Smart reminders so you never miss a day' },
       { icon: 'cloud-upload', text: 'Backup & export your data anytime' },
     ],
-    gradient: ['#fc5c7d', '#6a82fb', '#fc5c7d'],
+    gradient: ['#174456', '#08675F', '#08796B'],
   },
 ];
 

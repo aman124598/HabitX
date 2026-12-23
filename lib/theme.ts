@@ -105,23 +105,23 @@ export const Theme = {
     // Background Colors - Clean solid backgrounds
     background: {
       primary: '#FFFFFF',
-      secondary: '#F8F9FA',
+      secondary: '#EEF4F2',
       tertiary: '#F1F3F5',
       overlay: 'rgba(0, 0, 0, 0.5)',
       glass: '#FFFFFF',
-      glassDark: '#0A0A0A',
+      glassDark: '#101D22',
       glassLight: '#FFFFFF',
-      glassMedium: '#F8F9FA',
-      gradient: ['#FFFFFF', '#F8F9FA'],
+      glassMedium: '#EEF4F2',
+      gradient: ['#FFFFFF', '#EEF4F2'],
     },
     
     // Text Colors
     text: {
-      primary: '#0A0A0A',
+      primary: '#101D22',
       secondary: '#4A4A4A',
       tertiary: '#8A8A8A',
       inverse: '#FFFFFF',
-      accent: '#DC2626',
+      accent: '#08796B',
       muted: '#6A6A6A',
     },
     
@@ -130,22 +130,22 @@ export const Theme = {
       light: 'rgba(0, 0, 0, 0.06)',
       medium: 'rgba(0, 0, 0, 0.1)',
       dark: 'rgba(0, 0, 0, 0.15)',
-      focus: '#DC2626',
+      focus: '#08796B',
     },
     
     // Brand Colors - Dark Red Theme
     brand: {
-      primary: '#DC2626',
+      primary: '#08796B',
       secondary: '#EF4444',
       tertiary: '#FCA5A5',
-      gradient: ['#DC2626', '#B91C1C'] as [string, string],
-      gradientAlt: ['#EF4444', '#DC2626'] as [string, string],
-      gradientWarm: ['#DC2626', '#991B1B'] as [string, string],
-      gradientCool: ['#B91C1C', '#DC2626'] as [string, string],
-      gradientSunset: ['#EF4444', '#B91C1C'] as [string, string],
-      gradientOcean: ['#DC2626', '#7F1D1D'] as [string, string],
-      gradientForest: ['#DC2626', '#991B1B'] as [string, string],
-      gradientRoyal: ['#B91C1C', '#EF4444'] as [string, string],
+      gradient: ['#08796B', '#07584F'] as [string, string],
+      gradientAlt: ['#EF4444', '#08796B'] as [string, string],
+      gradientWarm: ['#08796B', '#10463F'] as [string, string],
+      gradientCool: ['#07584F', '#08796B'] as [string, string],
+      gradientSunset: ['#EF4444', '#07584F'] as [string, string],
+      gradientOcean: ['#08796B', '#102F32'] as [string, string],
+      gradientForest: ['#08796B', '#10463F'] as [string, string],
+      gradientRoyal: ['#07584F', '#EF4444'] as [string, string],
     },
     
     // Status Colors
@@ -156,24 +156,24 @@ export const Theme = {
       warningLight: '#FEF3C7',
       error: '#DC2626',
       errorLight: '#FEE2E2',
-      info: '#DC2626',
+      info: '#08796B',
       infoLight: '#FEE2E2',
     },
     
     // Component Specific Colors
     card: {
       background: '#FFFFFF',
-      backgroundDark: '#0A0A0A',
+      backgroundDark: '#101D22',
       backgroundGlass: '#FFFFFF',
-      backgroundGlassDark: '#141414',
+      backgroundGlassDark: '#192B31',
       shadow: '#94A3B8',
       border: 'rgba(0, 0, 0, 0.06)',
       borderGlass: 'rgba(0, 0, 0, 0.04)',
     },
     
     button: {
-      primary: '#DC2626',
-      primaryHover: '#B91C1C',
+      primary: '#08796B',
+      primaryHover: '#07584F',
       secondary: '#F1F3F5',
       secondaryHover: '#E2E8F0',
       success: '#16A34A',
@@ -186,7 +186,7 @@ export const Theme = {
     category: {
       health: '#16A34A',
       work: '#2563EB',
-      learning: '#DC2626',
+      learning: '#08796B',
       lifestyle: '#D97706',
     },
   },

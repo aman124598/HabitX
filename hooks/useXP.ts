@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../lib/authContext';
 import { userGamificationService } from '../lib/userGamificationApi';
-import { gamificationService } from '../lib/gamificationService';
+
 
 interface XPData {
   totalXP: number;
@@ -55,11 +55,7 @@ export function useXP() {
       setXPData(calculateLevelData(data.totalXP));
     } catch (error) {
       console.error('Failed to fetch XP data:', error);
-      // Try to use cached data
-      const cached = gamificationService.getCachedUserGamification();
-      if (cached) {
-        setXPData(calculateLevelData(cached.totalXP));
-      }
+      // Keep the signed-in profile total when offline.
     } finally {
       setLoading(false);
     }
@@ -83,7 +79,7 @@ export function useXP() {
 
   const handleXPGain = useCallback((xpEarned: number, newTotal: number) => {
     setLastXPGain(xpEarned);
-    setXPData(calculateLevelData(newTotal));
+    setXPData(previous => calculateLevelData(Math.max(previous.totalXP, newTotal)));
     
     // Clear the XP gain notification after 3 seconds
     setTimeout(() => {

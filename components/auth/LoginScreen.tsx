@@ -155,7 +155,7 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
                   <Ionicons 
                     name="mail" 
                     size={18} 
-                    color={focusedInput === 'email' ? '#DC2626' : '#6B7280'} 
+                    color={focusedInput === 'email' ? '#08796B' : '#6B7280'}
                   />
                 </View>
                 <TextInput
@@ -182,7 +182,7 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
                   <Ionicons 
                     name="lock-closed" 
                     size={18} 
-                    color={focusedInput === 'password' ? '#DC2626' : '#6B7280'} 
+                    color={focusedInput === 'password' ? '#08796B' : '#6B7280'}
                   />
                 </View>
                 <TextInput
@@ -249,7 +249,7 @@ export default function LoginScreen({ onSwitchToRegister, onSwitchToForgotPasswo
                 activeOpacity={0.7}
               >
                 <Text style={styles.linkText}>Create Account</Text>
-                <Ionicons name="arrow-forward" size={14} color="#DC2626" />
+                <Ionicons name="arrow-forward" size={14} color="#08796B" />
               </TouchableOpacity>
             </View>
           </View>
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   },
   background: {
     flex: 1,
-    backgroundColor: '#0A0A0A',
+    backgroundColor: '#101D22',
   },
   scrollContent: {
     flexGrow: 1,
@@ -292,10 +292,10 @@ const styles = StyleSheet.create({
     letterSpacing: 4,
   },
   brandX: {
-    color: '#DC2626',
+    color: '#70E2C6',
   },
   card: {
-    backgroundColor: '#141414',
+    backgroundColor: '#192B31',
     borderRadius: 24,
     padding: 28,
     marginHorizontal: 4,
@@ -335,15 +335,15 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1A1A1A',
+    backgroundColor: '#23383F',
     borderWidth: 2,
     borderColor: '#2A2A2A',
     borderRadius: 16,
     paddingHorizontal: 4,
   },
   inputWrapperFocused: {
-    borderColor: '#DC2626',
-    backgroundColor: 'rgba(220, 38, 38, 0.05)',
+    borderColor: '#08796B',
+    backgroundColor: 'rgba(8, 121, 107, 0.05)',
   },
   inputIconContainer: {
     width: 44,
@@ -370,14 +370,14 @@ const styles = StyleSheet.create({
   },
   forgotPasswordText: {
     fontSize: 14,
-    color: '#DC2626',
+    color: '#70E2C6',
     fontWeight: '600',
   },
   loginButton: {
     marginBottom: 20,
     borderRadius: 16,
     overflow: 'hidden',
-    backgroundColor: '#DC2626',
+    backgroundColor: '#08796B',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -458,6 +458,6 @@ const styles = StyleSheet.create({
   linkText: {
     fontSize: 14,
     fontWeight: '700',
-    color: '#DC2626',
+    color: '#70E2C6',
   },
 });

@@ -99,7 +99,7 @@ class EnhancedNotificationService {
       await this.loadSettings();
       await this.setupNotificationHandler();
       await this.setupAndroidChannel();
-      await this.requestPermissions();
+
       await this.registerBackgroundTasks();
       this.isInitialized = true;
       console.log('Enhanced notification service initialized');
@@ -162,11 +162,11 @@ class EnhancedNotificationService {
       await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings));
 
       // Re-register background tasks if settings changed
-      if (settings.morningTime || settings.eveningTime || settings.enabled) {
+      if (settings.morningTime || settings.eveningTime || settings.enabled !== undefined) {
         await this.registerBackgroundTasks();
       }
     } catch (error) {
-      console.error('Failed to save notification settings:', error);
+      throw error;
     }
   }
 
@@ -176,15 +176,16 @@ class EnhancedNotificationService {
   }
 
   // Check if it's quiet hours
-  private isQuietHours(): boolean {
+  private isQuietHours(time?: string): boolean {
     const now = new Date();
-    const currentTime = now.getHours() * 60 + now.getMinutes();
+    const [hour, minute] = time ? time.split(':').map(Number) : [now.getHours(), now.getMinutes()];
+    const currentTime = hour * 60 + minute;
 
-    const [quietStart] = this.settings.quietHoursStart.split(':').map(Number);
-    const [quietEnd] = this.settings.quietHoursEnd.split(':').map(Number);
+    const [quietStart, startMinute] = this.settings.quietHoursStart.split(':').map(Number);
+    const [quietEnd, endMinute] = this.settings.quietHoursEnd.split(':').map(Number);
 
-    const quietStartMinutes = quietStart * 60;
-    const quietEndMinutes = quietEnd * 60;
+    const quietStartMinutes = quietStart * 60 + startMinute;
+    const quietEndMinutes = quietEnd * 60 + endMinute;
 
     // Handle overnight quiet hours (e.g., 22:00 to 07:00)
     if (quietStartMinutes > quietEndMinutes) {
@@ -353,7 +354,7 @@ class EnhancedNotificationService {
       await SafeNotifications.cancelAllScheduledNotificationsAsync();
 
       // Schedule morning reminder
-      if (this.settings.morningReminders) {
+      if (this.settings.morningReminders && !this.isQuietHours(this.settings.morningTime)) {
         const [morningHour, morningMinute] = this.settings.morningTime.split(':').map(Number);
         const morningTrigger = SafeNotifications.createTrigger({
           type: 'calendar',
@@ -376,7 +377,7 @@ class EnhancedNotificationService {
       }
 
       // Schedule evening reminder
-      if (this.settings.eveningReminders) {
+      if (this.settings.eveningReminders && !this.isQuietHours(this.settings.eveningTime)) {
         const [eveningHour, eveningMinute] = this.settings.eveningTime.split(':').map(Number);
         const eveningTrigger = SafeNotifications.createTrigger({
           type: 'calendar',
@@ -399,7 +400,7 @@ class EnhancedNotificationService {
       }
 
       // Schedule a midday streak reminder
-      if (this.settings.streakReminders) {
+      if (this.settings.streakReminders && !this.isQuietHours('14:00')) {
         const streakTrigger = SafeNotifications.createTrigger({
           type: 'calendar',
           hour: 14,

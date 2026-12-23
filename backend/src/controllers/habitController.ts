@@ -1,8 +1,10 @@
+import { getFirestore, dateToTimestamp } from '../config/firestore';
 import { Request, Response } from 'express';
 import { HabitRepository, IHabit } from '../models/Habit';
 import { UserRepository } from '../models/User';
 import { asyncHandler, createError } from '../middleware/errorHandler';
-import { getToday, getYesterdayStr } from '../utils/dateUtils';
+import { localDay, toggleDay } from '../utils/checkins';
+import { getToday } from '../utils/dateUtils';
 
 // @desc    Get all habits for authenticated user
 // @route   GET /api/habits
@@ -219,74 +221,48 @@ export const toggleHabitCompletion = asyncHandler(async (req: Request, res: Resp
     throw createError('Not authenticated', 401);
   }
 
-  const habit = await HabitRepository.findById(req.params.id);
+  const today = localDay(req.body?.timezoneOffset);
+  const userId = req.user.id;
+  const habitRef = HabitRepository.collection().doc(req.params.id);
+  const userRef = UserRepository.collection().doc(userId);
 
-  if (!habit || habit.userId !== req.user.id) {
-    throw createError('Habit not found', 404);
-  }
-
-  const today = getToday();
-  const yesterday = getYesterdayStr();
-  const isCompletedToday = habit.lastCompletedOn === today;
-  
-  let newStreak = habit.streak;
-  let newLastCompletedOn: string | null | undefined = habit.lastCompletedOn;
-  let xpEarned = 0;
-  
-  if (isCompletedToday) {
-    // Uncomplete - no XP changes (don't remove XP)
-    newStreak = Math.max(0, habit.streak - 1);
-    newLastCompletedOn = null;
-  } else {
-    // Complete - award XP
-    const continuesStreak = habit.lastCompletedOn === yesterday;
-    newStreak = continuesStreak ? habit.streak + 1 : 1;
-    newLastCompletedOn = today;
-    
-    // Calculate XP earned
-    xpEarned = XP_REWARDS.HABIT_COMPLETION;
-    
-    // Streak bonus (capped)
-    const streakBonus = Math.min(newStreak * XP_REWARDS.STREAK_BONUS, XP_REWARDS.STREAK_BONUS_CAP);
-    xpEarned += streakBonus;
-    
-    // Streak milestones
-    if (newStreak === 7) xpEarned += XP_REWARDS.STREAK_MILESTONE_7;
-    if (newStreak === 30) xpEarned += XP_REWARDS.STREAK_MILESTONE_30;
-    if (newStreak === 100) xpEarned += XP_REWARDS.STREAK_MILESTONE_100;
-    
-    // Check for perfect day bonus
-    const allHabits = await HabitRepository.findByUserId(req.user.id);
-    const completedCount = allHabits.filter(h => h.lastCompletedOn === today || h.id === habit.id).length;
-    if (completedCount === allHabits.length && allHabits.length > 1) {
-      xpEarned += XP_REWARDS.PERFECT_DAY_BONUS;
+  // Retry conflicting check-ins together with their XP and perfect-day bonus.
+  const result = await getFirestore().runTransaction(async tx => {
+    const habit = HabitRepository.fromFirestore(await tx.get(habitRef));
+    if (!habit || habit.userId !== userId) throw createError('Habit not found', 404);
+    const user = UserRepository.fromFirestore(await tx.get(userRef));
+    if (!user) throw createError('User not found', 404);
+    const change: Partial<IHabit> = toggleDay(habit, today);
+    const now = new Date();
+    let earned = 0;
+    if (change.lastCompletedOn === today && habit.rewardedOn !== today) {
+      change.rewardedOn = today;
+      const streak = change.streak;
+      earned = XP_REWARDS.HABIT_COMPLETION +
+        Math.min(streak * XP_REWARDS.STREAK_BONUS, XP_REWARDS.STREAK_BONUS_CAP);
+      if (streak === 7) earned += XP_REWARDS.STREAK_MILESTONE_7;
+      if (streak === 30) earned += XP_REWARDS.STREAK_MILESTONE_30;
+      if (streak === 100) earned += XP_REWARDS.STREAK_MILESTONE_100;
+      const snapshot = await tx.get(HabitRepository.collection().where('userId', '==', userId));
+      const due = snapshot.docs.map(d => HabitRepository.fromFirestore(d)!).filter(h => {
+        const age = (Date.parse(today) - Date.parse(h.startDate)) / 86400000;
+        if (age < 0) return false;
+        if (h.frequency === 'weekly') return age % 7 === 0;
+        if (h.frequency === 'custom' && h.customFrequency?.type === 'every_x_days')
+          return age % h.customFrequency.value === 0;
+        return true;
+      });
+      if (due.length > 1 && due.every(h => h.id === habit.id || h.lastCompletedOn === today)) {
+        earned += XP_REWARDS.PERFECT_DAY_BONUS;
+      }
     }
-    
-    // Add XP to user
-    if (xpEarned > 0) {
-      await UserRepository.addXP(req.user.id, xpEarned);
-    }
-  }
-
-  const updateData: Partial<IHabit> = {
-    streak: newStreak,
-    lastCompletedOn: newLastCompletedOn,
-  };
-
-  const updatedHabit = await HabitRepository.update(req.params.id, updateData);
-
-  // Get updated user data for XP info
-  const updatedUser = await UserRepository.findById(req.user.id);
-
-  res.status(200).json({
-    success: true,
-    data: updatedHabit,
-    xp: {
-      earned: xpEarned,
-      total: updatedUser?.totalXP || 0,
-      level: updatedUser?.level || 1,
-    },
+    const total = (user.totalXP || 0) + earned;
+    const level = Math.floor(total / 100) + 1;
+    if (earned) tx.update(userRef, { totalXP: total, level, updatedAt: dateToTimestamp(now) });
+    tx.update(habitRef, { ...HabitRepository.toFirestore(change), updatedAt: dateToTimestamp(now) });
+    return { data: { ...habit, ...change, updatedAt: now }, xp: { earned, total, level } };
   });
+  res.status(200).json({ success: true, ...result });
 });
 
 // @desc    Get habit stats for authenticated user
@@ -394,30 +370,14 @@ export const bulkToggleHabits = asyncHandler(async (req: Request, res: Response)
   }
 
   const today = getToday();
-  const yesterday = getYesterdayStr();
+
   const updatedHabits: IHabit[] = [];
 
   for (const habitId of habitIds) {
     const habit = await HabitRepository.findById(habitId);
     if (!habit || habit.userId !== req.user.id) continue;
 
-    const isCompletedToday = habit.lastCompletedOn === today;
-    let newStreak = habit.streak;
-    let newLastCompletedOn: string | null | undefined = habit.lastCompletedOn;
-
-    if (isCompletedToday) {
-      newStreak = Math.max(0, habit.streak - 1);
-      newLastCompletedOn = null;
-    } else {
-      const continuesStreak = habit.lastCompletedOn === yesterday;
-      newStreak = continuesStreak ? habit.streak + 1 : 1;
-      newLastCompletedOn = today;
-    }
-
-    const updated = await HabitRepository.update(habitId, {
-      streak: newStreak,
-      lastCompletedOn: newLastCompletedOn,
-    });
+    const updated = await HabitRepository.update(habitId, toggleDay(habit, today));
 
     if (updated) updatedHabits.push(updated);
   }
@@ -435,17 +395,19 @@ export const bulkToggleHabits = asyncHandler(async (req: Request, res: Response)
 export const addHabitNote = asyncHandler(async (req: Request, res: Response) => {
   if (!req.user) throw createError('Not authenticated', 401);
 
-  const habit = await HabitRepository.findById(req.params.id);
-  if (!habit || habit.userId !== req.user.id) throw createError('Habit not found', 404);
-
-  const { text } = req.body;
-  if (!text || text.trim() === '') throw createError('Note text is required', 400);
-
-  const notes = habit.notes || [];
-  notes.push({ text: text.trim(), createdAt: new Date() });
-
-  const updated = await HabitRepository.update(req.params.id, { notes } as any);
-
+  const text = req.body?.text;
+  if (typeof text !== 'string' || !text.trim() || text.length > 500) {
+    throw createError('Use between 1 and 500 characters for a note', 400);
+  }
+  const ref = HabitRepository.collection().doc(req.params.id);
+  const updated = await getFirestore().runTransaction(async tx => {
+    const habit = HabitRepository.fromFirestore(await tx.get(ref));
+    if (!habit || habit.userId !== req.user.id) throw createError('Habit not found', 404);
+    const now = new Date();
+    const notes = [...(habit.notes || []), { text: text.trim(), createdAt: now }];
+    tx.update(ref, { ...HabitRepository.toFirestore({ notes }), updatedAt: dateToTimestamp(now) });
+    return { ...habit, notes, updatedAt: now };
+  });
   res.status(201).json({ success: true, data: updated, message: 'Note added' });
 });
 
@@ -503,20 +465,32 @@ export const importHabits = asyncHandler(async (req: Request, res: Response) => 
   const items = req.body.items;
   if (!Array.isArray(items) || items.length === 0) throw createError('Items array is required', 400);
 
-  const habitsToCreate = items
-    .filter((it: any) => it.name)
-    .map((it: any) => ({
-      userId: req.user!.id,
-      name: it.name,
-      description: it.description || '',
-      goal: it.goal || '',
-      frequency: it.frequency || 'daily',
-      category: it.category || 'Lifestyle',
-      startDate: it.startDate || new Date().toISOString().split('T')[0],
-      streak: 0,
-    }));
-
-  const created = await HabitRepository.bulkCreate(habitsToCreate as any);
+  const validDay = (value: unknown) => typeof value === 'string' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) &&
+    new Date(value).toISOString().slice(0, 10) === value;
+  const habitsToCreate = items.map((it: any) => {
+    if (!it || typeof it.name !== 'string' || !it.name.trim() || it.name.length > 100 ||
+        !validDay(it.startDate) || !['Health', 'Work', 'Learning', 'Lifestyle'].includes(it.category) ||
+        !['daily', 'weekly', 'custom'].includes(it.frequency) ||
+        (it.frequency === 'custom' && (!Number.isInteger(it.customFrequency?.value) ||
+          it.customFrequency.value < 1 || !['times_per_week', 'times_per_month', 'every_x_days'].includes(it.customFrequency.type))) ||
+        (it.completionDates != null && (!Array.isArray(it.completionDates) || !it.completionDates.every(validDay))) ||
+        (it.lastCompletedOn != null && !validDay(it.lastCompletedOn)) ||
+        (it.notes != null && (!Array.isArray(it.notes) || !it.notes.every((n: any) =>
+          typeof n?.text === 'string' && Number.isFinite(Date.parse(n.createdAt)))))) {
+      throw createError('Invalid habit in backup', 400);
+    }
+    return {
+      userId: req.user!.id, name: it.name, description: it.description || '', goal: it.goal || '',
+      frequency: it.frequency, customFrequency: it.customFrequency, category: it.category,
+      startDate: it.startDate, completionDates: it.completionDates, lastCompletedOn: it.lastCompletedOn,
+      rewardedOn: validDay(it.rewardedOn) ? it.rewardedOn : it.lastCompletedOn,
+      notes: it.notes?.map((n: any) => ({ text: n.text, createdAt: new Date(n.createdAt) })),
+      streak: Number.isInteger(it.streak) && it.streak >= 0 ? it.streak : 0,
+    };
+  });
+  const created = await HabitRepository.bulkCreate(habitsToCreate,
+    req.path === '/restore' ? req.user.id : undefined);
 
   res.status(201).json({ success: true, data: created, message: `${created.length} habits imported` });
 });

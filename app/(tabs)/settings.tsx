@@ -1,14 +1,15 @@
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as React from "react";
 import { useState, useEffect } from "react";
 import { View, ScrollView, StyleSheet, Pressable, Alert, Switch, TextInput, Modal, Image } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as DocumentPicker from 'expo-document-picker';
-import * as FileSystem from 'expo-file-system';
+import * as FileSystem from 'expo-file-system/legacy';
 
-const FS: any = FileSystem;
+const FS = FileSystem;
 import * as Sharing from 'expo-sharing';
-import SafeNotifications from '../../lib/safeNotifications';
+
 import { ThemedView, ThemedText, ThemedDivider } from "../../components/Themed";
 import { useHabits } from "../../hooks/useHabits";
 import { useAuth } from "../../lib/authContext";
@@ -16,32 +17,11 @@ import { useAuth as useClerkAuth } from "@clerk/clerk-expo";
 import { useTheme } from "../../lib/themeContext";
 import { useTutorial } from "../../lib/tutorialContext";
 import { Theme } from "../../lib/theme";
-import { habitsService } from "../../lib/habitsApi";
+
 import { useRouter } from 'expo-router';
 import NotificationSettingsScreen from "../../components/settings/NotificationSettingsScreen";
 import EditProfileModal from "../../components/settings/EditProfileModal";
 import { UserAvatar } from "../../components/UserAvatar";
-
-const SETTINGS_KEYS = {
-  NOTIFICATIONS_ENABLED: 'settings:notificationsEnabled',
-  BACKUP_AUTO: 'settings:backupAuto',
-  DAILY_REMINDER_TIME: 'settings:dailyReminderTime',
-};
-
-SafeNotifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: false,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
-
-interface AppSettings {
-  notificationsEnabled: boolean;
-  backupAuto: boolean;
-  dailyReminderTime: string;
-}
 
 // Clean settings item component
 function SettingsItem({
@@ -125,17 +105,11 @@ function SettingsCard({ children }: { children: React.ReactNode }) {
 
 export default function SettingsTab() {
   const { colors, themeMode, setThemeMode, isDark } = useTheme();
-  const { habits, refresh, clearAllHabits } = useHabits();
+  const { habits, restore, clearAllHabits, xp, offline } = useHabits();
   const { user } = useAuth();
   const { signOut } = useClerkAuth();
   const { setHasSeenTutorial } = useTutorial();
   const router = useRouter();
-
-  const [settings, setSettings] = useState<AppSettings>({
-    notificationsEnabled: false,
-    backupAuto: false,
-    dailyReminderTime: '09:00',
-  });
 
   const [isLoading, setIsLoading] = useState(false);
   const [showModal, setShowModal] = useState<string | null>(null);
@@ -147,71 +121,10 @@ export default function SettingsTab() {
 
   // Load locally-stored avatar
   useEffect(() => {
-    AsyncStorage.getItem('@habit_user_avatar').then(v => setLocalAvatar(v));
-  }, [showEditProfile]); // Refresh when edit modal closes
+    AsyncStorage.getItem('@habit_user_avatar:' + user?.id).then(v => setLocalAvatar(v));
+  }, [showEditProfile, user?.id]); // Refresh when edit modal closes
 
   const closeModal = () => setShowModal(null);
-
-  useEffect(() => {
-    loadSettings();
-  }, []);
-
-  const loadSettings = async () => {
-    try {
-      const notificationsEnabled = await AsyncStorage.getItem(SETTINGS_KEYS.NOTIFICATIONS_ENABLED);
-      const backupAuto = await AsyncStorage.getItem(SETTINGS_KEYS.BACKUP_AUTO);
-      const dailyReminderTime = await AsyncStorage.getItem(SETTINGS_KEYS.DAILY_REMINDER_TIME);
-      setSettings({
-        notificationsEnabled: notificationsEnabled === 'true',
-        backupAuto: backupAuto === 'true',
-        dailyReminderTime: dailyReminderTime || '09:00',
-      });
-    } catch (error) {
-      console.error('Error loading settings:', error);
-    }
-  };
-
-  const saveSettings = async (newSettings: Partial<AppSettings>) => {
-    try {
-      const updatedSettings = { ...settings, ...newSettings };
-      setSettings(updatedSettings);
-      await AsyncStorage.setItem(SETTINGS_KEYS.NOTIFICATIONS_ENABLED, String(updatedSettings.notificationsEnabled));
-      await AsyncStorage.setItem(SETTINGS_KEYS.BACKUP_AUTO, String(updatedSettings.backupAuto));
-      await AsyncStorage.setItem(SETTINGS_KEYS.DAILY_REMINDER_TIME, updatedSettings.dailyReminderTime);
-    } catch (error) {
-      console.error('Error saving settings:', error);
-    }
-  };
-
-  const handleNotifications = async () => {
-    if (!settings.notificationsEnabled) {
-      const { status } = await SafeNotifications.requestPermissionsAsync();
-      if (status === 'granted') {
-        await saveSettings({ notificationsEnabled: true });
-        await scheduleDailyReminder();
-        Alert.alert('Success', 'Notifications enabled!');
-      } else {
-        Alert.alert('Permission Denied', 'Please enable notifications in device settings.');
-      }
-    } else {
-      await saveSettings({ notificationsEnabled: false });
-      await SafeNotifications.cancelAllScheduledNotificationsAsync();
-      Alert.alert('Notifications Disabled', 'You will no longer receive reminders.');
-    }
-  };
-
-  const scheduleDailyReminder = async () => {
-    try {
-      const { notificationService } = await import('../../lib/notificationService');
-      if (settings.notificationsEnabled) {
-        await notificationService.initializeDailyNotifications();
-      } else {
-        await notificationService.cancelAllNotifications();
-      }
-    } catch (error) {
-      console.error('Error scheduling notifications:', error);
-    }
-  };
 
   const createBackup = async () => {
     try {
@@ -220,7 +133,7 @@ export default function SettingsTab() {
         version: '1.0.4',
         timestamp: new Date().toISOString(),
         habits: habits,
-        settings: settings,
+
       };
 
       const exportsDir = `${FS.documentDirectory}HabitTracker/exports/`;
@@ -233,7 +146,7 @@ export default function SettingsTab() {
 
       const fileName = `habit_backup_${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
       const fileUri = `${exportsDir}${fileName}`;
-      await FS.writeAsStringAsync(fileUri, JSON.stringify(backup, null, 2), { encoding: 'utf8' });
+      await FS.writeAsStringAsync(fileUri, JSON.stringify(backup, null, 2), { encoding: FS.EncodingType.UTF8 });
 
       try {
         if (await Sharing.isAvailableAsync()) {
@@ -255,20 +168,23 @@ export default function SettingsTab() {
       if (!result.canceled && result.assets[0]) {
         const content = await FileSystem.readAsStringAsync(result.assets[0].uri);
         const backup = JSON.parse(content);
-        if (backup?.habits) {
+        if (!Array.isArray(backup?.habits) || !backup.habits.length) throw new Error('Empty backup');
+        {
           Alert.alert(
             'Restore Backup',
-            `Replace ${habits.length} habits with ${backup.habits.length} from backup?`,
+            `Replace ${habits.length} habits with ${backup.habits.length} from backup? Local timers will not transfer.`,
             [
               { text: 'Cancel' },
               {
                 text: 'Restore',
                 style: 'destructive',
                 onPress: async () => {
-                  await clearAllHabits();
-                  await habitsService.importHabits(backup.habits);
-                  await refresh();
-                  Alert.alert('Success', 'Backup restored!');
+                  try {
+                    await restore(backup.habits);
+                    Alert.alert('Backup restored');
+                  } catch (error) {
+                    Alert.alert('Restore failed', (error as Error).message);
+                  }
                 }
               }
             ]
@@ -283,16 +199,16 @@ export default function SettingsTab() {
   const exportToCSV = async () => {
     try {
       setIsLoading(true);
-      const csvHeaders = ['Name', 'Category', 'Frequency', 'Streak', 'Last Completed'];
+      const csvHeaders = ['Name', 'Category', 'Frequency', 'Streak', 'Last Completed', 'Goal', 'Check-ins'];
       const csvRows = habits.map(habit => [
         habit.name,
         habit.category,
         habit.frequency,
         habit.streak || 0,
-        habit.lastCompletedOn || 'Never',
+        habit.lastCompletedOn || 'Never', habit.goal || '', habit.completionDates?.join(' | ') || habit.lastCompletedOn || '',
       ]);
 
-      const csvContent = [csvHeaders.join(','), ...csvRows.map(row => row.map(cell => `"${cell}"`).join(','))].join('\n');
+      const csvContent = [csvHeaders.join(','), ...csvRows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))].join('\n');
 
       const exportsDir = `${FS.documentDirectory}HabitTracker/exports/`;
       try {
@@ -302,7 +218,7 @@ export default function SettingsTab() {
 
       const fileName = `habits_${new Date().toISOString().replace(/[:.]/g, '-')}.csv`;
       const fileUri = `${exportsDir}${fileName}`;
-      await FS.writeAsStringAsync(fileUri, csvContent, { encoding: 'utf8' });
+      await FS.writeAsStringAsync(fileUri, csvContent, { encoding: FS.EncodingType.UTF8 });
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri);
@@ -316,10 +232,11 @@ export default function SettingsTab() {
   };
 
   return (
-    <ThemedView style={[styles.container, { backgroundColor: colors.background.primary }]}>
+    <SafeAreaView edges={["top"]} style={[styles.container, { backgroundColor: colors.background.primary }]}>
       {/* Header */}
       <View style={[styles.header, { backgroundColor: colors.background.primary }]}>
         <ThemedText variant="primary" weight="bold" size="xxxl">Settings</ThemedText>
+        <ThemedText variant="secondary" size="sm">{offline ? 'Offline · Saved data' : 'Level ' + xp.level + '  ·  ' + xp.totalXP + ' XP'}</ThemedText>
       </View>
 
       <ScrollView
@@ -359,24 +276,11 @@ export default function SettingsTab() {
         {/* Notifications Section */}
         <SectionHeader title="Notifications" />
         <SettingsCard>
-          <SettingsItem
-            icon="notifications-outline"
-            title="Push Notifications"
-            subtitle={settings.notificationsEnabled ? 'Enabled' : 'Disabled'}
-            rightElement={
-              <Switch
-                value={settings.notificationsEnabled}
-                onValueChange={handleNotifications}
-                trackColor={{ false: colors.background.tertiary, true: colors.brand.primary }}
-                thumbColor="#FFFFFF"
-              />
-            }
-          />
-          <ThemedDivider style={styles.divider} />
+
           <SettingsItem
             icon="time-outline"
             title="Reminder Settings"
-            subtitle="Morning & evening reminders"
+            subtitle="Manage notifications and quiet hours"
             onPress={() => setShowModal('advancedNotifications')}
           />
         </SettingsCard>
@@ -474,7 +378,7 @@ export default function SettingsTab() {
           <ThemedDivider style={styles.divider} />
           <SettingsItem
             icon="trash-outline"
-            title="Clear All Data"
+            title="Clear all habits"
             subtitle="Delete all habits permanently"
             danger
             onPress={() => {
@@ -486,7 +390,7 @@ export default function SettingsTab() {
                   onPress: () => {
                     Alert.alert('Confirm', 'Are you absolutely sure?', [
                       { text: 'Cancel' },
-                      { text: 'Yes, Delete', style: 'destructive', onPress: clearAllHabits }
+                      { text: 'Yes, Delete', style: 'destructive', onPress: () => clearAllHabits().catch(e => Alert.alert('Could not clear habits', e.message)) }
                     ]);
                   }
                 }
@@ -550,8 +454,8 @@ export default function SettingsTab() {
 
             <ScrollView showsVerticalScrollIndicator={false} style={styles.faqList}>
               {[
-                { q: 'How do I create a habit?', a: 'Tap the + button on the home screen, choose a category, and give your habit a name.', id: '1' },
-                { q: 'How do streaks work?', a: 'Complete habits daily to build streaks. Missing a day resets your streak to 0.', id: '2' },
+                { q: 'How do I create a habit?', a: 'Tap New habit on Today, choose a category, and give your habit a name.', id: '1' },
+                { q: 'How do streaks work?', a: 'Complete habits daily to build streaks. After a missed day, the next check-in starts a new streak.', id: '2' },
                 { q: 'How do I set up reminders?', a: 'Enable notifications in Settings, then configure your preferred reminder times.', id: '3' },
                 { q: 'Can I export my data?', a: 'Yes! Go to Data Management and tap Export to CSV.', id: '4' },
                 { q: 'How do I restore a backup?', a: 'Go to Data Management, tap Restore Backup, and select your backup file.', id: '5' },
@@ -599,7 +503,7 @@ export default function SettingsTab() {
           onClose={() => setShowEditProfile(false)}
         />
       </Modal>
-    </ThemedView>
+    </SafeAreaView>
   );
 }
 
@@ -608,13 +512,13 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingTop: 60,
+    paddingTop: 18,
     paddingHorizontal: 20,
     paddingBottom: 16,
   },
   scrollContent: {
     padding: 20,
-    paddingTop: 0,
+    paddingTop: 0, maxWidth: 760, width: '100%', alignSelf: 'center', paddingBottom: 96,
   },
   profileCard: {
     flexDirection: 'row',

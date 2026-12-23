@@ -109,6 +109,13 @@ class SafeNotifications {
   }): Notifications.NotificationTriggerInput | null {
     try {
       if (config.type === 'calendar') {
+        if (config.repeats) {
+          return {
+            type: Notifications.SchedulableTriggerInputTypes.DAILY,
+            hour: config.hour ?? 9,
+            minute: config.minute ?? 0,
+          };
+        }
         // Check for Expo Go Android limitation
         if (this.isExpoGo && Platform.OS === 'android') {
           // Fallback to time interval trigger

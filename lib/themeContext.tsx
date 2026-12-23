@@ -88,43 +88,43 @@ interface ThemeColors {
 
 const lightTheme: ThemeColors = {
   background: {
-    primary: '#FFFFFF', // Pure white
-    secondary: '#F8F9FA', // Slight gray
+    primary: '#F4F7F5',
+    secondary: '#EEF4F2', // Slight gray
     tertiary: '#F1F3F5', // Card backgrounds
     overlay: 'rgba(0, 0, 0, 0.5)',
     glass: '#FFFFFF',
-    glassDark: '#F8F9FA',
+    glassDark: '#EEF4F2',
     glassLight: '#FFFFFF',
-    glassMedium: '#F8F9FA',
-    gradient: ['#FFFFFF', '#F8F9FA'],
+    glassMedium: '#EEF4F2',
+    gradient: ['#FFFFFF', '#EEF4F2'],
   },
   text: {
-    primary: '#0A0A0A', // Near black
+    primary: '#101D22', // Near black
     secondary: '#4A4A4A', // Dark gray
-    tertiary: '#8A8A8A', // Medium gray
+    tertiary: '#62716E', // Medium gray
     inverse: '#FFFFFF', // White for dark backgrounds
-    accent: '#B91C1C', // Dark red
+    accent: '#07584F',
     muted: '#6A6A6A',
   },
   border: {
     light: 'rgba(0, 0, 0, 0.06)',
     medium: 'rgba(0, 0, 0, 0.1)',
     dark: 'rgba(0, 0, 0, 0.15)',
-    focus: '#DC2626', // Red focus
+    focus: '#08796B',
     glass: 'rgba(0, 0, 0, 0.04)',
   },
   brand: {
-    primary: '#DC2626', // Dark red
-    secondary: '#EF4444', // Lighter red
-    tertiary: '#FCA5A5', // Light red
-    gradient: ['#DC2626', '#B91C1C'] as [string, string],
-    gradientAlt: ['#EF4444', '#DC2626'] as [string, string],
-    gradientWarm: ['#DC2626', '#991B1B'] as [string, string],
-    gradientCool: ['#B91C1C', '#DC2626'] as [string, string],
-    gradientSunset: ['#EF4444', '#B91C1C'] as [string, string],
-    gradientOcean: ['#DC2626', '#7F1D1D'] as [string, string],
-    gradientForest: ['#DC2626', '#991B1B'] as [string, string],
-    gradientRoyal: ['#B91C1C', '#EF4444'] as [string, string],
+    primary: '#08796B',
+    secondary: '#1F9886',
+    tertiary: '#8AD8C9',
+    gradient: ['#08796B', '#07584F'] as [string, string],
+    gradientAlt: ['#1F9886', '#08796B'] as [string, string],
+    gradientWarm: ['#08796B', '#10463F'] as [string, string],
+    gradientCool: ['#07584F', '#08796B'] as [string, string],
+    gradientSunset: ['#1F9886', '#07584F'] as [string, string],
+    gradientOcean: ['#08796B', '#102F32'] as [string, string],
+    gradientForest: ['#08796B', '#10463F'] as [string, string],
+    gradientRoyal: ['#07584F', '#1F9886'] as [string, string],
   },
   status: {
     success: '#16A34A', // Green
@@ -133,21 +133,21 @@ const lightTheme: ThemeColors = {
     warningLight: '#FEF3C7',
     error: '#DC2626', // Red
     errorLight: '#FEE2E2',
-    info: '#DC2626', // Red for brand consistency
+    info: '#08796B',
     infoLight: '#FEE2E2',
   },
   card: {
     background: '#FFFFFF',
-    backgroundDark: '#F8F9FA',
+    backgroundDark: '#EEF4F2',
     backgroundGlass: '#FFFFFF',
-    backgroundGlassDark: '#F8F9FA',
+    backgroundGlassDark: '#EEF4F2',
     shadow: '#94A3B8',
     border: 'rgba(0, 0, 0, 0.06)',
     borderGlass: 'rgba(0, 0, 0, 0.04)',
   },
   button: {
-    primary: '#DC2626', // Red primary
-    primaryHover: '#B91C1C',
+    primary: '#08796B',
+    primaryHover: '#07584F',
     secondary: '#F1F3F5',
     secondaryHover: '#E2E8F0',
     success: '#16A34A',
@@ -158,55 +158,55 @@ const lightTheme: ThemeColors = {
   category: {
     health: '#16A34A', // Green
     work: '#2563EB', // Blue
-    learning: '#DC2626', // Red
+    learning: '#08796B',
     lifestyle: '#D97706', // Amber
   },
   surface: {
     primary: '#FFFFFF',
-    secondary: '#F8F9FA',
+    secondary: '#EEF4F2',
     tertiary: '#F1F3F5',
   },
 };
 
 const darkTheme: ThemeColors = {
   background: {
-    primary: '#0A0A0A', // True dark black
-    secondary: '#141414', // Slightly lighter black
-    tertiary: '#1A1A1A', // Card backgrounds
+    primary: '#101D22', // True dark black
+    secondary: '#192B31', // Slightly lighter black
+    tertiary: '#23383F', // Card backgrounds
     overlay: 'rgba(0, 0, 0, 0.9)',
     glass: 'rgba(20, 20, 20, 0.95)',
     glassDark: 'rgba(10, 10, 10, 0.98)',
     glassLight: 'rgba(26, 26, 26, 0.95)',
     glassMedium: 'rgba(20, 20, 20, 0.9)',
-    gradient: ['#0A0A0A', '#141414'],
+    gradient: ['#101D22', '#192B31'],
   },
   text: {
     primary: '#FFFFFF', // Pure white
     secondary: '#A0A0A0', // Muted gray
     tertiary: '#666666', // Darker gray
-    inverse: '#0A0A0A', // Dark for light backgrounds
-    accent: '#DC2626', // Red accent
+    inverse: '#101D22', // Dark for light backgrounds
+    accent: '#08796B',
     muted: '#808080',
   },
   border: {
     light: 'rgba(255, 255, 255, 0.08)',
     medium: 'rgba(255, 255, 255, 0.12)',
     dark: 'rgba(255, 255, 255, 0.2)',
-    focus: '#DC2626', // Red focus
+    focus: '#08796B',
     glass: 'rgba(255, 255, 255, 0.06)',
   },
   brand: {
-    primary: '#DC2626', // Dark red
-    secondary: '#EF4444', // Slightly lighter red
-    tertiary: '#B91C1C', // Deeper red
-    gradient: ['#DC2626', '#B91C1C'] as [string, string],
-    gradientAlt: ['#EF4444', '#DC2626'] as [string, string],
-    gradientWarm: ['#DC2626', '#991B1B'] as [string, string],
-    gradientCool: ['#B91C1C', '#DC2626'] as [string, string],
-    gradientSunset: ['#EF4444', '#B91C1C'] as [string, string],
-    gradientOcean: ['#DC2626', '#7F1D1D'] as [string, string],
-    gradientForest: ['#DC2626', '#991B1B'] as [string, string],
-    gradientRoyal: ['#B91C1C', '#EF4444'] as [string, string],
+    primary: '#08796B',
+    secondary: '#1F9886',
+    tertiary: '#07584F',
+    gradient: ['#08796B', '#07584F'] as [string, string],
+    gradientAlt: ['#1F9886', '#08796B'] as [string, string],
+    gradientWarm: ['#08796B', '#10463F'] as [string, string],
+    gradientCool: ['#07584F', '#08796B'] as [string, string],
+    gradientSunset: ['#1F9886', '#07584F'] as [string, string],
+    gradientOcean: ['#08796B', '#102F32'] as [string, string],
+    gradientForest: ['#08796B', '#10463F'] as [string, string],
+    gradientRoyal: ['#07584F', '#1F9886'] as [string, string],
   },
   status: {
     success: '#22C55E', // Green
@@ -215,22 +215,22 @@ const darkTheme: ThemeColors = {
     warningLight: 'rgba(245, 158, 11, 0.15)',
     error: '#EF4444', // Red
     errorLight: 'rgba(239, 68, 68, 0.15)',
-    info: '#DC2626', // Red for info in this theme
-    infoLight: 'rgba(220, 38, 38, 0.15)',
+    info: '#08796B',
+    infoLight: 'rgba(8, 121, 107, 0.15)',
   },
   card: {
-    background: '#141414',
-    backgroundDark: '#0A0A0A',
-    backgroundGlass: '#1A1A1A',
+    background: '#192B31',
+    backgroundDark: '#101D22',
+    backgroundGlass: '#23383F',
     backgroundGlassDark: '#0F0F0F',
     shadow: '#000000',
     border: 'rgba(255, 255, 255, 0.06)',
     borderGlass: 'rgba(255, 255, 255, 0.04)',
   },
   button: {
-    primary: '#DC2626', // Red primary
+    primary: '#08796B',
     primaryHover: '#EF4444',
-    secondary: '#1A1A1A',
+    secondary: '#23383F',
     secondaryHover: '#262626',
     success: '#22C55E',
     warning: '#F59E0B',
@@ -240,12 +240,12 @@ const darkTheme: ThemeColors = {
   category: {
     health: '#22C55E', // Green
     work: '#3B82F6', // Blue
-    learning: '#DC2626', // Red
+    learning: '#08796B',
     lifestyle: '#F59E0B', // Amber
   },
   surface: {
-    primary: '#141414',
-    secondary: '#1A1A1A',
+    primary: '#192B31',
+    secondary: '#23383F',
     tertiary: '#262626',
   },
 };
